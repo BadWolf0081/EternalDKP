@@ -32,7 +32,7 @@ npm -w @eternaldkp/frontend run preview
 
 ---
 
-### Option 2: Non-Docker (Local MariaDB)
+### Option 2A: Non-Docker with Development Mode
 
 **Prerequisites:**
 - Node.js 24+ LTS
@@ -77,11 +77,85 @@ npx prisma db push
 # 6. Seed test data (optional)
 npm run db:seed
 
-# 7. Start backend and frontend
-npm start &
-cd ../frontend
-npm run preview
+# 7. Start both services (hot-reload mode)
+npm run dev --workspaces
 ```
+
+---
+
+### Option 2B: Non-Docker with PM2 (Production-Ready)
+
+**Prerequisites:**
+- Node.js 24+ LTS
+- MariaDB 11.4+ running locally
+- PM2 installed globally
+
+**Install PM2:**
+
+```bash
+npm install -g pm2
+```
+
+**Steps:**
+
+```bash
+# 1-6. Same as Option 2A above (clone, install, database, config, migrate)
+
+# 7. Build production bundles
+npm run build --workspaces
+
+# 8. Start with PM2
+pm2 start ecosystem.config.js
+
+# View running processes
+pm2 list
+
+# View logs
+pm2 logs
+
+# View specific app logs
+pm2 logs backend
+pm2 logs frontend
+
+# Stop all
+pm2 stop all
+
+# Restart all
+pm2 restart all
+
+# Delete from PM2
+pm2 delete all
+
+# Monitor CPU/Memory usage
+pm2 monit
+
+# Save startup script (auto-start after reboot)
+pm2 startup
+pm2 save
+```
+
+**What PM2 Provides:**
+- ✅ Automatic restart on crash
+- ✅ Process monitoring (CPU, memory)
+- ✅ Centralized log management
+- ✅ Auto-start on system reboot (`pm2 startup && pm2 save`)
+- ✅ Cluster mode for multi-core scaling (optional)
+- ✅ Graceful shutdown and reload
+
+**Ecosystem Config:**
+
+The included `ecosystem.config.js` runs:
+- Backend (Express on port 5000)
+- Frontend (Vite preview on port 4173)
+
+Both are managed by a single PM2 command.
+
+📖 **Full PM2 guide**: See [docs/PM2_GUIDE.md](docs/PM2_GUIDE.md) for:
+- Detailed command reference
+- Troubleshooting
+- Auto-restart on reboot
+- Cluster mode scaling
+- Production deployment
 
 ---
 
