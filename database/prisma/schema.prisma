@@ -1,0 +1,407 @@
+// PROPOSAL ONLY: validate using the selected Prisma version and real MariaDB
+// before creating the initial migration. No production migration is included.
+// Prisma 7-style layout: configure DATABASE_URL in prisma.config.ts during Phase 1;
+// if another compatible version is selected, adapt configuration accordingly.
+generator client {
+  provider = "prisma-client"
+  output   = "../../backend/src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum GuildRole {
+  MEMBER
+  OFFICER
+  DKP_ADMIN
+  GUILD_ADMIN
+}
+
+enum EntryKind {
+  ATTENDANCE
+  BONUS
+  LOOT
+  ADJUSTMENT
+  DECAY
+  REVERSAL
+  OPENING_BALANCE
+}
+
+enum ImportKind {
+  RAID_LIST
+  GUILD_ROSTER
+  LOG
+}
+
+enum ImportState {
+  PREVIEW
+  COMMITTED
+  REJECTED
+}
+
+enum RequestState {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+model User {
+  id            String       @id @default(uuid()) @db.Char(36)
+  discordId     String       @unique @db.VarChar(32)
+  displayName   String       @db.VarChar(128)
+  createdAt     DateTime     @default(now()) @db.DateTime(3)
+  memberships   Membership[]
+  sessions      Session[]
+}
+
+model Session {
+  idHash    String   @id @db.Char(64)
+  userId    String   @db.Char(36)
+  expiresAt DateTime @db.DateTime(3)
+  createdAt DateTime @default(now()) @db.DateTime(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Guild {
+  id          String          @id @default(uuid()) @db.Char(36)
+  slug        String          @unique @db.VarChar(100)
+  server      String          @db.VarChar(100)
+  name        String          @db.VarChar(150)
+  timezone    String          @db.VarChar(64)
+  createdAt   DateTime        @default(now()) @db.DateTime(3)
+  memberships Membership[]
+  accounts    DkpAccount[]
+  characters  Character[]
+  rules       RuleVersion[]
+  raids       Raid[]
+  imports     ImportBatch[]
+  ledger      LedgerEntry[]
+  loot        LootAward[]
+  items       Item[]
+  audit       AuditEvent[]
+  corrections AttendanceRequest[]
+
+  @@index([server, name])
+}
+
+model Membership {
+  id        String    @id @default(uuid()) @db.Char(36)
+  guildId   String    @db.Char(36)
+  userId    String    @db.Char(36)
+  role      GuildRole @default(MEMBER)
+  active    Boolean   @default(false)
+  createdAt DateTime  @default(now()) @db.DateTime(3)
+  guild     Guild     @relation(fields: [guildId], references: [id], onDelete: Restrict)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  accounts  DkpAccount[]
+  entries   LedgerEntry[]
+  rules     RuleVersion[]
+  imports   ImportBatch[]
+  raids     Raid[]
+  loot      LootAward[]
+  audits    AuditEvent[]
+  requested AttendanceRequest[] @relation("Requester")
+  reviewed  AttendanceRequest[] @relation("Reviewer")
+
+  @@unique([guildId, id])
+  @@unique([guildId, userId])
+}
+
+model DkpAccount {
+  id           String      @id @default(uuid()) @db.Char(36)
+  guildId      String      @db.Char(36)
+  membershipId String?     @db.Char(36)
+  label        String      @db.VarChar(128)
+  active       Boolean     @default(true)
+  createdAt    DateTime    @default(now()) @db.DateTime(3)
+  guild        Guild       @relation(fields: [guildId], references: [id], onDelete: Restrict)
+  membership   Membership? @relation(fields: [guildId, membershipId], references: [guildId, id], onDelete: Restrict)
+  assignments  CharacterAssignment[]
+  entries      LedgerEntry[]
+  attendance   Attendance[]
+  loot         LootAward[]
+
+  @@unique([guildId, id])
+  @@index([guildId, membershipId])
+}
+
+model Character {
+  id          String    @id @default(uuid()) @db.Char(36)
+  guildId     String    @db.Char(36)
+  name        String    @db.VarChar(64)
+  nameKey     String    @db.VarChar(64)
+  className   String?   @db.VarChar(32)
+  level       Int?
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now()) @db.DateTime(3)
+  guild       Guild     @relation(fields: [guildId], references: [id], onDelete: Restrict)
+  aliases     CharacterAlias[]
+  assignments CharacterAssignment[]
+  attendance  Attendance[]
+  loot        LootAward[]
+
+  @@unique([guildId, id])
+  @@unique([guildId, nameKey])
+}
+
+model CharacterAlias {
+  id          String    @id @default(uuid()) @db.Char(36)
+  guildId     String    @db.Char(36)
+  characterId String    @db.Char(36)
+  name        String    @db.VarChar(64)
+  nameKey     String    @db.VarChar(64)
+  fromAt      DateTime  @db.DateTime(3)
+  untilAt     DateTime? @db.DateTime(3)
+  character   Character @relation(fields: [guildId, characterId], references: [guildId, id], onDelete: Restrict)
+
+  @@index([guildId, nameKey, fromAt])
+}
+
+model CharacterAssignment {
+  id          String    @id @default(uuid()) @db.Char(36)
+  guildId     String    @db.Char(36)
+  characterId String    @db.Char(36)
+  accountId   String    @db.Char(36)
+  isMain      Boolean
+  fromAt      DateTime  @db.DateTime(3)
+  untilAt     DateTime? @db.DateTime(3)
+  character   Character @relation(fields: [guildId, characterId], references: [guildId, id], onDelete: Restrict)
+  account     DkpAccount @relation(fields: [guildId, accountId], references: [guildId, id], onDelete: Restrict)
+
+  @@index([guildId, characterId, fromAt])
+  @@index([guildId, accountId, fromAt])
+}
+
+model RuleVersion {
+  id          String   @id @default(uuid()) @db.Char(36)
+  guildId     String   @db.Char(36)
+  version     Int
+  effectiveAt DateTime @db.DateTime(3)
+  settings    Json
+  reason      String   @db.VarChar(500)
+  actorId     String   @db.Char(36)
+  createdAt   DateTime @default(now()) @db.DateTime(3)
+  guild       Guild    @relation(fields: [guildId], references: [id], onDelete: Restrict)
+  actor       Membership @relation(fields: [guildId, actorId], references: [guildId, id], onDelete: Restrict)
+  entries     LedgerEntry[]
+  ticks       RaidTick[]
+  loot        LootAward[]
+
+  @@unique([guildId, id])
+  @@unique([guildId, version])
+  @@index([guildId, effectiveAt])
+}
+
+model Raid {
+  id          String   @id @default(uuid()) @db.Char(36)
+  guildId     String   @db.Char(36)
+  title       String   @db.VarChar(150)
+  expansion   String?  @db.VarChar(100)
+  startedAt   DateTime @db.DateTime(3)
+  endedAt     DateTime? @db.DateTime(3)
+  actorId     String   @db.Char(36)
+  guild       Guild    @relation(fields: [guildId], references: [id], onDelete: Restrict)
+  actor       Membership @relation(fields: [guildId, actorId], references: [guildId, id], onDelete: Restrict)
+  ticks       RaidTick[]
+  loot        LootAward[]
+
+  @@unique([guildId, id])
+  @@index([guildId, startedAt])
+}
+
+model RaidTick {
+  id           String   @id @default(uuid()) @db.Char(36)
+  guildId      String   @db.Char(36)
+  raidId       String   @db.Char(36)
+  ruleId       String   @db.Char(36)
+  importId     String?  @db.Char(36)
+  ordinal      Int
+  label        String   @db.VarChar(150)
+  effectiveAt  DateTime @db.DateTime(3)
+  points       Decimal  @db.Decimal(18, 4)
+  raid         Raid     @relation(fields: [guildId, raidId], references: [guildId, id], onDelete: Restrict)
+  rule         RuleVersion @relation(fields: [guildId, ruleId], references: [guildId, id], onDelete: Restrict)
+  importBatch  ImportBatch? @relation(fields: [guildId, importId], references: [guildId, id], onDelete: Restrict)
+  attendance   Attendance[]
+  requests     AttendanceRequest[]
+
+  @@unique([guildId, id])
+  @@unique([guildId, raidId, ordinal])
+  @@index([guildId, effectiveAt])
+}
+
+// One credited attendance fact per DKP account and tick, pending guild approval.
+// Historical snapshots are preserved even if a character changes account.
+model Attendance {
+  id          String   @id @default(uuid()) @db.Char(36)
+  guildId     String   @db.Char(36)
+  tickId      String   @db.Char(36)
+  accountId   String   @db.Char(36)
+  characterId String   @db.Char(36)
+  nameAtTick  String   @db.VarChar(64)
+  createdAt   DateTime @default(now()) @db.DateTime(3)
+  tick        RaidTick @relation(fields: [guildId, tickId], references: [guildId, id], onDelete: Restrict)
+  account     DkpAccount @relation(fields: [guildId, accountId], references: [guildId, id], onDelete: Restrict)
+  character   Character @relation(fields: [guildId, characterId], references: [guildId, id], onDelete: Restrict)
+  entries     LedgerEntry[]
+
+  @@unique([guildId, id])
+  @@unique([guildId, tickId, accountId])
+  @@index([guildId, accountId])
+}
+
+model AttendanceRequest {
+  id           String   @id @default(uuid()) @db.Char(36)
+  guildId      String   @db.Char(36)
+  tickId       String   @db.Char(36)
+  requesterId  String   @db.Char(36)
+  reviewerId   String?  @db.Char(36)
+  reason       String   @db.VarChar(1000)
+  resolution   String?  @db.VarChar(1000)
+  state        RequestState @default(PENDING)
+  createdAt    DateTime @default(now()) @db.DateTime(3)
+  resolvedAt   DateTime? @db.DateTime(3)
+  guild        Guild    @relation(fields: [guildId], references: [id], onDelete: Restrict)
+  tick         RaidTick @relation(fields: [guildId, tickId], references: [guildId, id], onDelete: Restrict)
+  requester    Membership @relation("Requester", fields: [guildId, requesterId], references: [guildId, id], onDelete: Restrict)
+  reviewer     Membership? @relation("Reviewer", fields: [guildId, reviewerId], references: [guildId, id], onDelete: Restrict)
+
+  @@index([guildId, state, createdAt])
+}
+
+model ImportBatch {
+  id             String      @id @default(uuid()) @db.Char(36)
+  guildId        String      @db.Char(36)
+  actorId        String      @db.Char(36)
+  kind           ImportKind
+  state          ImportState @default(PREVIEW)
+  sha256         String      @db.Char(64)
+  targetKey      String      @db.VarChar(191)
+  parserVersion  String      @db.VarChar(64)
+  summary        Json
+  createdAt      DateTime    @default(now()) @db.DateTime(3)
+  committedAt    DateTime?   @db.DateTime(3)
+  guild          Guild       @relation(fields: [guildId], references: [id], onDelete: Restrict)
+  actor          Membership  @relation(fields: [guildId, actorId], references: [guildId, id], onDelete: Restrict)
+  ticks          RaidTick[]
+
+  @@unique([guildId, id])
+  @@unique([guildId, kind, targetKey, sha256])
+  @@index([guildId, createdAt])
+}
+
+model Item {
+  id          String   @id @default(uuid()) @db.Char(36)
+  guildId     String   @db.Char(36)
+  name        String   @db.VarChar(255)
+  expansion   String?  @db.VarChar(100)
+  externalKey String?  @db.VarChar(128)
+  guild       Guild    @relation(fields: [guildId], references: [id], onDelete: Restrict)
+  awards      LootAward[]
+
+  @@unique([guildId, id])
+  @@index([guildId, name])
+}
+
+model LootAward {
+  id          String   @id @default(uuid()) @db.Char(36)
+  guildId     String   @db.Char(36)
+  raidId      String   @db.Char(36)
+  itemId      String   @db.Char(36)
+  accountId   String   @db.Char(36)
+  characterId String   @db.Char(36)
+  ruleId      String   @db.Char(36)
+  actorId     String   @db.Char(36)
+  itemName    String   @db.VarChar(255)
+  recipientName String @db.VarChar(64)
+  cost        Decimal  @db.Decimal(18, 4)
+  awardedAt   DateTime @db.DateTime(3)
+  requestKey  String   @db.VarChar(191)
+  reason      String?  @db.VarChar(500)
+  guild       Guild    @relation(fields: [guildId], references: [id], onDelete: Restrict)
+  raid        Raid     @relation(fields: [guildId, raidId], references: [guildId, id], onDelete: Restrict)
+  item        Item     @relation(fields: [guildId, itemId], references: [guildId, id], onDelete: Restrict)
+  account     DkpAccount @relation(fields: [guildId, accountId], references: [guildId, id], onDelete: Restrict)
+  character   Character @relation(fields: [guildId, characterId], references: [guildId, id], onDelete: Restrict)
+  rule        RuleVersion @relation(fields: [guildId, ruleId], references: [guildId, id], onDelete: Restrict)
+  actor       Membership @relation(fields: [guildId, actorId], references: [guildId, id], onDelete: Restrict)
+  entries     LedgerEntry[]
+  reversal    LootReversal?
+
+  @@unique([guildId, id])
+  @@unique([guildId, requestKey])
+  @@index([guildId, awardedAt])
+  @@index([guildId, accountId, awardedAt])
+}
+
+model LootReversal {
+  id          String   @id @default(uuid()) @db.Char(36)
+  guildId     String   @db.Char(36)
+  lootId      String   @db.Char(36)
+  reason      String   @db.VarChar(500)
+  createdAt   DateTime @default(now()) @db.DateTime(3)
+  loot        LootAward @relation(fields: [guildId, lootId], references: [guildId, id], onDelete: Restrict)
+
+  // Actor and compensating entry are linked via the audit/ledger transaction;
+  // finalize direct references and zero-cost reversal policy in Phase 1 review.
+  @@unique([guildId, lootId])
+}
+
+// Signed amount: credits positive, debits negative. No updates or deletes.
+model LedgerEntry {
+  id            String    @id @default(uuid()) @db.Char(36)
+  guildId       String    @db.Char(36)
+  accountId     String    @db.Char(36)
+  ruleId        String    @db.Char(36)
+  actorId       String    @db.Char(36)
+  attendanceId  String?   @db.Char(36)
+  lootId        String?   @db.Char(36)
+  reversalOfId  String?   @db.Char(36)
+  kind          EntryKind
+  amount        Decimal   @db.Decimal(18, 4)
+  reason        String    @db.VarChar(500)
+  idempotencyKey String   @db.VarChar(191)
+  requestId     String    @db.VarChar(128)
+  effectiveAt   DateTime  @db.DateTime(3)
+  postedAt      DateTime  @default(now()) @db.DateTime(3)
+  guild         Guild     @relation(fields: [guildId], references: [id], onDelete: Restrict)
+  account       DkpAccount @relation(fields: [guildId, accountId], references: [guildId, id], onDelete: Restrict)
+  rule          RuleVersion @relation(fields: [guildId, ruleId], references: [guildId, id], onDelete: Restrict)
+  actor         Membership @relation(fields: [guildId, actorId], references: [guildId, id], onDelete: Restrict)
+  attendance    Attendance? @relation(fields: [guildId, attendanceId], references: [guildId, id], onDelete: Restrict)
+  loot          LootAward? @relation(fields: [guildId, lootId], references: [guildId, id], onDelete: Restrict)
+  reversalOf    LedgerEntry? @relation("Reversal", fields: [guildId, reversalOfId], references: [guildId, id], onDelete: Restrict)
+  reversedBy    LedgerEntry? @relation("Reversal")
+
+  @@unique([guildId, id])
+  @@unique([guildId, idempotencyKey])
+  @@unique([guildId, reversalOfId])
+  @@index([guildId, accountId, effectiveAt])
+  @@index([guildId, postedAt])
+  @@index([guildId, attendanceId])
+  @@index([guildId, lootId])
+}
+
+model AuditEvent {
+  id          String   @id @default(uuid()) @db.Char(36)
+  guildId     String   @db.Char(36)
+  actorId     String   @db.Char(36)
+  action      String   @db.VarChar(100)
+  entityType  String   @db.VarChar(100)
+  entityId    String   @db.VarChar(100)
+  requestId   String   @db.VarChar(128)
+  reason      String?  @db.VarChar(500)
+  details     Json?
+  createdAt   DateTime @default(now()) @db.DateTime(3)
+  guild       Guild    @relation(fields: [guildId], references: [id], onDelete: Restrict)
+  actor       Membership @relation(fields: [guildId, actorId], references: [guildId, id], onDelete: Restrict)
+
+  @@index([guildId, createdAt])
+  @@index([guildId, entityType, entityId])
+  @@index([guildId, requestId])
+}

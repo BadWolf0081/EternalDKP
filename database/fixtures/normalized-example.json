@@ -1,0 +1,7 @@
+{
+  "note": "Synthetic normalized data; not actual EverQuest raid dump",
+  "characters": [
+    {"characterName": "ExampleMage", "sourceLine": 2, "className": "Magician", "level": 130},
+    {"characterName": "ExampleCleric", "sourceLine": 3, "className": "Cleric", "level": 130}
+  ]
+}
