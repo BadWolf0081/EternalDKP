@@ -286,6 +286,51 @@ npm run db:seed
 
 ---
 
+## 🌐 Network Access (Multi-Device)
+
+### Access Frontend from Another PC
+
+The frontend now listens on all network interfaces (0.0.0.0), so you can access it from any PC on your local network.
+
+**Find your computer's IP address:**
+
+```bash
+# Linux/Mac
+ifconfig | grep "inet "
+
+# Windows PowerShell
+ipconfig
+```
+
+**Access from another PC:**
+
+```
+http://<your-computer-ip>:5173
+http://<your-computer-ip>:4173  (production build)
+```
+
+**Example:**
+If your computer's IP is `192.168.1.100`:
+- Dev mode: http://192.168.1.100:5173
+- Production: http://192.168.1.100:4173
+- API: http://192.168.1.100:5000
+
+### CORS Configuration
+
+The backend CORS settings allow requests from:
+- `http://localhost:5173` (local dev)
+- `http://localhost:3000` (local alt)
+- `http://0.0.0.0:5173` (network access)
+
+To allow other origins, edit `config.ini`:
+
+```ini
+[api]
+cors_origins=http://localhost:5173,http://192.168.1.100:5173,http://your-ip:5173
+```
+
+---
+
 ## 🔗 API Endpoints
 
 **Loot:**

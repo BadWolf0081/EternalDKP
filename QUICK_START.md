@@ -7,7 +7,8 @@ npm run dev --workspaces
 ```
 
 Backend: http://localhost:5000  
-Frontend: http://localhost:5173
+Frontend: http://localhost:5173  
+**Network**: http://<your-ip>:5173
 
 ---
 
@@ -38,7 +39,8 @@ pm2 save
 | `pm2 delete all` | Remove from PM2 |
 
 Backend: http://localhost:5000  
-Frontend: http://localhost:4173
+Frontend: http://localhost:4173  
+**Network**: http://<your-ip>:4173
 
 ---
 

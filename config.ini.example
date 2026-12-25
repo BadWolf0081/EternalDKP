@@ -49,7 +49,8 @@ rate_limit_requests=100
 rate_limit_window_ms=60000
 
 # CORS allowed origins (comma-separated)
-cors_origins=http://localhost:5173,http://localhost:3000
+# For local network access, use: http://localhost:5173,http://localhost:3000,http://0.0.0.0:5173
+cors_origins=http://localhost:5173,http://localhost:3000,http://0.0.0.0:5173
 
 [features]
 # Enable/disable features

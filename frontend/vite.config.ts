@@ -5,5 +5,10 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
+    host: "0.0.0.0", // Listen on all network interfaces
+  },
+  preview: {
+    port: 4173,
+    host: "0.0.0.0", // Listen on all network interfaces for preview
   },
 });
