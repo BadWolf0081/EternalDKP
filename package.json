@@ -1,0 +1,25 @@
+{
+  "name": "eternaldkp",
+  "version": "0.0.1",
+  "description": "Self-hosted DKP and raid management platform for EverQuest",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "frontend",
+    "shared"
+  ],
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "npm run -w backend dev & npm run -w frontend dev",
+    "build": "npm run -w shared build && npm run -w backend build && npm run -w frontend build",
+    "test": "npm test -w backend && npm test -w frontend",
+    "lint": "npm run lint -w backend && npm run lint -w frontend",
+    "type-check": "npm run type-check -w backend && npm run type-check -w frontend"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "typescript": "^5.3.3"
+  }
+}
