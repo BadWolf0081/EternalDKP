@@ -1,18 +1,36 @@
 # EverQuest imports
 
-## Temporary EQdkp Plus snapshot viewer
+## Temporary protected EQdkp Plus snapshot
 
-The dashboard can display a pasted or locally selected text snapshot in the
-current browser only. It accepts ranked member rows separated by tabs (rank may
-be on its own line), with name, DKP and reported attendance as the first three
-member fields. Extra columns are ignored. It displays the source's attendance
-percentage and count without defining an attendance formula or time window.
-Invalid input is rejected rather than partially displayed.
+The backend can serve a private, administrator-provided snapshot to explicitly
+approved Discord users who are still members of the configured Discord server.
+This is a temporary, single-guild mechanism, not the planned local membership
+and permissions system. Access is denied when it is not configured.
 
-The snapshot is not sent to the server, shared, persisted, synchronized,
-imported into the ledger or treated as an authoritative roster. It disappears
-on refresh. Do not commit guild data or use this preview as a substitute for
-the authorized, audited import workflow below.
+Store the text file outside the repository and restrict filesystem access to the
+backend user. Configure the absolute path and approved Discord user IDs in
+`config.ini`:
+
+```ini
+[standings]
+snapshot_path=/absolute/private/path/standings.tsv
+viewer_discord_ids=DISCORD_USER_ID_1,DISCORD_USER_ID_2
+```
+
+`STANDINGS_SNAPSHOT_PATH` and `STANDINGS_VIEWER_IDS` override those values.
+Restart the backend after changes; removing an ID takes effect after restart.
+The configured bot token must be valid and the bot must be in the configured
+server for the per-request membership check. Login alone does not grant access.
+
+The file accepts ranked, tab-separated member rows (rank may be on its own
+line), with name, DKP and reported attendance as the first three member fields.
+Extra columns are ignored. Invalid files are rejected; attendance is displayed
+as supplied without defining its time window or calculating a new rate.
+
+This snapshot is not synchronized, imported into the ledger or treated as an
+authoritative roster. Never commit guild data. HTTP exposes session cookies and
+standings on the network; use HTTPS before real deployment. Persistent guild
+permissions and the audited import workflow below remain future work.
 
 Target EverQuest Live (not assumed identical to Project 1999). Candidate sources: in-game `/outputfile raidlist` and `/outputfile guild` outputs. Obtain sanitized real samples from EiE before implementing parsers or declaring support. Do not rely on a guessed format or command syntax; verify in the client and document supported builds.
 

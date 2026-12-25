@@ -35,6 +35,8 @@ interface DiscordGuildMember {
   joined_at: string;
 }
 
+export class DiscordMemberNotFoundError extends Error {}
+
 export class DiscordService {
   private static readonly DISCORD_API = "https://discord.com/api/v10";
   private static readonly SCOPES = ["identify", "email", "guilds"];
@@ -157,7 +159,7 @@ export class DiscordService {
 
     if (!response.ok) {
       if (response.status === 404) {
-        throw new Error("User not found in guild");
+        throw new DiscordMemberNotFoundError("User not found in guild");
       }
       throw new Error("Failed to fetch guild member");
     }

@@ -17,7 +17,8 @@
 | D013 | Proposed | Phase 2 | Discord OAuth2: `identify` scope only; server-managed sessions; HttpOnly cookies; rotation after login. | Minimum permissions; session security; CSRF protection. | docs/SECURITY.md |
 | D014 | Proposed | Phase 1 | .env variables for secrets; .env.example with placeholders; docs/SECRET.md checklist. | No secrets in Git; clear setup for contributors; dev/prod consistency. | PHASE1_PLAN.md |
 | D015 | Open | Phase 4 | EverQuest import formats: exact specification for raidlist, guild roster, variant handling. | Blocks import parser; requires officer samples. | docs/IMPORTS.md |
-| D016 | Confirmed | 2026-12-25 | Provide a temporary browser-only EQdkp Plus member snapshot preview, not a shared or persistent import. | Enables local review while the authoritative import and guild authorization remain unfinished. | docs/IMPORTS.md |
+| D016 | Superseded | 2026-12-25 | Browser-only EQdkp Plus snapshot preview. | Replaced at the owner's request by a protected shared snapshot. | docs/IMPORTS.md |
+| D017 | Proposed | 2026-12-25 | Temporary single-guild snapshot access requires an explicit viewer allowlist and current Discord server membership. | Default-deny protection while local membership and permissions remain unfinished. | docs/IMPORTS.md |
 
 **How to Add Decisions**:
 1. Assign ID: continue from last (e.g., D016)

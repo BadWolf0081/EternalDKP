@@ -40,6 +40,10 @@ export interface Config {
     rateLimitWindowMs: number;
     corsOrigins: string[];
   };
+  standings: {
+    snapshotPath: string;
+    viewerIds: string[];
+  };
 }
 
 export class ConfigManager {
@@ -101,6 +105,11 @@ export class ConfigManager {
         rateLimitRequests: parseInt(String(this.getFromIni("api", "rate_limit_requests", "100"))),
         rateLimitWindowMs: parseInt(String(this.getFromIni("api", "rate_limit_window_ms", "60000"))),
         corsOrigins,
+      },
+      standings: {
+        snapshotPath: String(process.env.STANDINGS_SNAPSHOT_PATH || this.getFromIni("standings", "snapshot_path", "")),
+        viewerIds: String(process.env.STANDINGS_VIEWER_IDS || this.getFromIni("standings", "viewer_discord_ids", ""))
+          .split(",").map((id) => id.trim()).filter(Boolean),
       },
     };
   }

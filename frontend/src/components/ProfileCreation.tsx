@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { MemberSnapshot } from "./MemberSnapshot";
 
 interface ProfileCreationProps {
   user: {
@@ -78,6 +79,8 @@ export function ProfileCreation({ user, onProfileComplete }: ProfileCreationProp
           <h1 className="text-4xl font-bold mb-2">Welcome to EternalDKP</h1>
           <p className="text-slate-300">Complete your profile to continue</p>
         </div>
+
+        <MemberSnapshot />
 
         {/* User Info Card */}
         <div className="bg-slate-700 rounded-lg p-6 mb-8">

@@ -3,6 +3,7 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import config, { type ConfigManager } from "./config.js";
 import authRoutes from "./routes/auth.js";
+import standingsRoutes from "./routes/standings.js";
 import bot from "./services/bot.js";
 
 // Inline types
@@ -91,6 +92,7 @@ app.use(cookieParser());
 
 // Auth routes
 app.use("/auth", authRoutes);
+app.use("/api/standings", standingsRoutes);
 
 // Routes
 app.get("/api/loots", (req: Request, res: Response) => {

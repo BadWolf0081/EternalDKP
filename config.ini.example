@@ -56,6 +56,12 @@ level=info
 # Log format: json, text
 format=text
 
+[standings]
+# Temporary private EQdkp snapshot. Use an absolute path outside the repository.
+snapshot_path=
+# Explicitly approved Discord user IDs, comma-separated. Empty denies access.
+viewer_discord_ids=
+
 [api]
 # API rate limiting
 rate_limit_requests=100

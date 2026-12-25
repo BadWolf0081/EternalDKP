@@ -1,7 +1,5 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
-  MAX_SNAPSHOT_BYTES,
-  parseMemberSnapshot,
   sortSnapshotMembers,
   type SnapshotMember,
   type SnapshotSortDirection,
@@ -9,38 +7,37 @@ import {
 } from "../memberSnapshot";
 
 export function MemberSnapshot() {
-  const [text, setText] = useState("");
   const [members, setMembers] = useState<SnapshotMember[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const [field, setField] = useState<SnapshotSortField>("name");
   const [direction, setDirection] = useState<SnapshotSortDirection>("ascending");
 
-  const loadSnapshot = () => {
-    try {
-      setMembers(parseMemberSnapshot(text));
-      setText("");
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not read the snapshot.");
-    }
-  };
-
-  const selectFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    if (file.size > MAX_SNAPSHOT_BYTES) {
-      setError("The snapshot must be 1 MB or smaller.");
-      return;
-    }
-    try {
-      setText(await file.text());
-      setError(null);
-    } catch (err) {
-      console.error("Could not read snapshot file:", err);
-      setError("Could not read the selected file.");
-    }
-  };
+  useEffect(() => {
+    const controller = new AbortController();
+    const load = async () => {
+      try {
+        const response = await fetch("/api/standings", { credentials: "same-origin", signal: controller.signal });
+        if (!response.ok) {
+          throw new Error(response.status === 403
+            ? "You do not have permission to view standings."
+            : "Standings are unavailable. Contact an administrator.");
+        }
+        const data: { members: SnapshotMember[] } = await response.json();
+        if (!Array.isArray(data.members)) throw new Error("Invalid standings response.");
+        setMembers(data.members);
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          console.error("Failed to load standings:", err);
+          setError(err instanceof Error ? err.message : "Could not load standings.");
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    };
+    void load();
+    return () => controller.abort();
+  }, []);
 
   const changeSort = (next: SnapshotSortField) => {
     if (next === field) {
@@ -63,34 +60,9 @@ export function MemberSnapshot() {
     <section className="mb-12" aria-labelledby="member-snapshot-title">
       <h2 id="member-snapshot-title" className="text-2xl font-semibold mb-2">Member standings</h2>
       <p className="text-sm text-slate-300 mb-4">
-        Temporary local snapshot only. It is not synchronized or shared and is cleared on refresh.
-        Attendance and DKP are shown as reported in the source.
+        Temporary EQdkp snapshot. Attendance and DKP are shown as reported in the source.
       </p>
-      <div className="bg-slate-700 rounded-lg p-4 mb-4">
-        <label htmlFor="snapshot-text" className="block font-semibold mb-2">Paste EQdkp Plus member-list text</label>
-        <textarea
-          id="snapshot-text"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          rows={4}
-          className="w-full rounded bg-slate-800 border border-slate-500 p-3 text-white"
-          placeholder="Paste ranked member rows here"
-        />
-        <label htmlFor="snapshot-file" className="block text-sm mt-3 mb-1">Or select a text file (up to 1 MB)</label>
-        <input id="snapshot-file" type="file" accept=".txt,text/plain" onChange={selectFile} className="block text-sm" />
-        {error && <p role="alert" className="mt-3 text-red-200">{error}</p>}
-        <div className="flex flex-wrap gap-3 mt-4">
-          <button type="button" onClick={loadSnapshot} className="rounded bg-indigo-600 hover:bg-indigo-700 px-4 py-2 font-semibold">
-            Load snapshot
-          </button>
-          {members.length > 0 && (
-            <button type="button" onClick={() => { setMembers([]); setText(""); setError(null); }} className="rounded bg-slate-600 hover:bg-slate-500 px-4 py-2">
-              Clear snapshot
-            </button>
-          )}
-        </div>
-      </div>
-      {members.length > 0 ? (
+      {loading ? <p>Loading standings...</p> : error ? <p role="alert" className="text-red-200">{error}</p> : members.length > 0 ? (
         <div className="overflow-x-auto rounded-lg bg-slate-700">
           <table className="w-full text-sm">
             <caption className="sr-only">Imported local member standings</caption>
@@ -109,7 +81,7 @@ export function MemberSnapshot() {
           </table>
         </div>
       ) : (
-        <p className="text-slate-300">No snapshot loaded.</p>
+        <p className="text-slate-300">No standings available.</p>
       )}
     </section>
   );

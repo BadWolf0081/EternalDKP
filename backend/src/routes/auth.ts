@@ -40,14 +40,14 @@ const stateCookieOptions = {
   path: "/auth/discord/callback",
 };
 
-interface AuthRequest extends Request {
+export interface AuthRequest extends Request {
   userId?: string;
   sessionId?: string;
   user?: UserData;
 }
 
 // Middleware to check session
-const requireAuth = (req: AuthRequest, res: Response, next: NextFunction) => {
+export const requireAuth = (req: AuthRequest, res: Response, next: NextFunction) => {
   const sessionId = req.cookies?.sessionId;
 
   if (!sessionId) {

@@ -3,6 +3,9 @@ import { once } from "node:events";
 import test from "node:test";
 import express from "express";
 import cookieParser from "cookie-parser";
+import { mkdtemp, writeFile, unlink, rmdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const app = express();
 const server = app.listen(0, "127.0.0.1");
@@ -11,10 +14,18 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 process.env.APP_ORIGIN = origin;
 process.env.DISCORD_CLIENT_ID = "test-client";
 process.env.DISCORD_SERVER_ID = "test-server";
+const temporaryDirectory = await mkdtemp(join(tmpdir(), "eternaldkp-test-"));
+const snapshotPath = join(temporaryDirectory, "snapshot.txt");
+await writeFile(snapshotPath, "1\nExampleMage\t12.34\t75% (3/4)\n");
+process.env.STANDINGS_SNAPSHOT_PATH = snapshotPath;
+process.env.STANDINGS_VIEWER_IDS = "test-user";
 const { default: router } = await import("../dist/routes/auth.js");
-const { default: discord } = await import("../dist/services/discord.js");
+const { default: standingsRouter } = await import("../dist/routes/standings.js");
+const { default: discord, DiscordMemberNotFoundError } = await import("../dist/services/discord.js");
+const { default: config } = await import("../dist/config.js");
 app.use(express.json(), cookieParser());
 app.use("/auth", router);
+app.use("/api/standings", standingsRouter);
 
 discord.exchangeCodeForToken = async (code, redirectUri) => {
   assert.equal(code, "test-code");
@@ -29,6 +40,11 @@ discord.getCurrentUser = async () => ({
   email: "test@example.invalid",
 });
 discord.isUserInAllowedServer = async () => true;
+discord.getGuildMember = async (guildId, userId) => {
+  assert.equal(guildId, "test-server");
+  assert.equal(userId, "test-user");
+  return { roles: [] };
+};
 
 const request = (path, options = {}) =>
   fetch(`${origin}${path}`, { redirect: "manual", ...options });
@@ -90,12 +106,28 @@ test("Discord login validates state, creates a session, and protects profile mut
   });
 
   await t.test("authenticates, saves a profile, and logs out", async () => {
+    assert.equal((await request("/api/standings")).status, 401);
     const attempt = await start();
     const response = await callback(attempt.state, attempt.cookie);
     assert.equal(response.headers.get("location"), `${origin}/`);
     const session = response.headers.getSetCookie().find((value) => value.startsWith("sessionId="));
     assert.match(session, /HttpOnly/i);
     const cookie = session.split(";")[0];
+    const standings = await request("/api/standings", { headers: { cookie } });
+    assert.equal(standings.status, 200);
+    assert.deepEqual((await standings.json()).members.map((member) => member.name), ["ExampleMage"]);
+    assert.equal((await request("/api/standings?guildId=another-guild", { headers: { cookie } })).status, 403);
+    config.get().standings.viewerIds = ["another-user"];
+    assert.equal((await request("/api/standings", { headers: { cookie } })).status, 403);
+    config.get().standings.viewerIds = [];
+    assert.equal((await request("/api/standings", { headers: { cookie } })).status, 503);
+    config.get().standings.viewerIds = ["test-user"];
+    const originalMemberCheck = discord.getGuildMember;
+    discord.getGuildMember = async () => { throw new DiscordMemberNotFoundError("User not found in guild"); };
+    assert.equal((await request("/api/standings", { headers: { cookie } })).status, 403);
+    discord.getGuildMember = async () => { throw new Error("Discord unavailable"); };
+    assert.equal((await request("/api/standings", { headers: { cookie } })).status, 503);
+    discord.getGuildMember = originalMemberCheck;
     const me = await request("/auth/me", { headers: { cookie } });
     assert.equal((await me.json()).discordId, "test-user");
 
@@ -119,4 +151,8 @@ test("Discord login validates state, creates a session, and protects profile mut
   });
 });
 
-test.after(() => server.close());
+test.after(async () => {
+  await new Promise((resolve) => server.close(resolve));
+  await unlink(snapshotPath);
+  await rmdir(temporaryDirectory);
+});
