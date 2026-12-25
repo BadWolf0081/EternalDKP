@@ -29,7 +29,11 @@ model User {
   id            String       @id @default(uuid()) @db.Char(36)
   discordId     String       @unique @db.VarChar(32)
   displayName   String       @db.VarChar(128)
+  profileComplete Boolean     @default(false)
+  mainCharacter String?      @db.VarChar(64)
+  alts          String?      @db.LongText // JSON array of alt character names
   createdAt     DateTime     @default(now()) @db.DateTime(3)
+  updatedAt     DateTime     @updatedAt @db.DateTime(3)
   memberships   Membership[]
   sessions      Session[]
 }

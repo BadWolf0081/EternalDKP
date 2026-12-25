@@ -1,6 +1,7 @@
 import express, { Request, Response } from "express";
 import cors from "cors";
 import config, { type ConfigManager } from "./config.js";
+import authRoutes from "./routes/auth.js";
 
 // Inline types
 interface LootAward {
@@ -84,6 +85,9 @@ const mockBalances: DkpBalance[] = [
 // Middleware
 app.use(cors({ origin: cfg.api.corsOrigins }));
 app.use(express.json());
+
+// Auth routes
+app.use("/auth", authRoutes);
 
 // Routes
 app.get("/api/loots", (req: Request, res: Response) => {

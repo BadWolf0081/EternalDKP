@@ -22,6 +22,8 @@ export interface Config {
     clientId?: string;
     clientSecret?: string;
     botToken?: string;
+    serverId?: string;
+    adminRoleId?: string;
   };
   server: {
     env: string;
@@ -62,6 +64,8 @@ export class ConfigManager {
       clientId: (process.env.DISCORD_CLIENT_ID || this.getFromIni("discord", "client_id") || undefined) as string | undefined,
       clientSecret: (process.env.DISCORD_CLIENT_SECRET || this.getFromIni("discord", "client_secret") || undefined) as string | undefined,
       botToken: (process.env.DISCORD_BOT_TOKEN || this.getFromIni("discord", "bot_token") || undefined) as string | undefined,
+      serverId: (process.env.DISCORD_SERVER_ID || this.getFromIni("discord", "server_id") || undefined) as string | undefined,
+      adminRoleId: (process.env.DISCORD_ADMIN_ROLE_ID || this.getFromIni("discord", "admin_role_id") || undefined) as string | undefined,
     };
 
     const corsOriginsStr =

@@ -24,7 +24,16 @@ client_id=
 client_secret=
 
 # Discord Bot Token (create bot at same URL, copy token)
+# REQUIRED: Bot needs to be in the allowed server to verify membership and roles
 bot_token=
+
+# Server/Guild ID where users are allowed to sign up
+# Only Discord members on THIS server can create accounts
+server_id=
+
+# Admin Role ID - members with this role are automatically admins
+# Get role ID: Right-click role, select "Copy Role ID" (dev mode on)
+admin_role_id=
 
 [server]
 # Node environment: development, staging, production
