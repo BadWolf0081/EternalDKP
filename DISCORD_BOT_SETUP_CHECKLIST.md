@@ -14,6 +14,7 @@ Go to [Discord Developer Portal](https://discord.com/developers/applications):
 - [ ] Copy **Client ID** → paste in `config.ini` as `client_id=`
 - [ ] Go to "OAuth2" → "General"
 - [ ] Copy **Client Secret** → paste in `config.ini` as `client_secret=`
+- [ ] Add the exact redirect URL matching `app_origin`, for example `http://192.168.3.121:4173/auth/discord/callback`
 - [ ] Enable "Server Members Intent" (required for verification)
 - [ ] Enable "Message Content Intent" (for future commands)
 - [ ] Copy OAuth URL and add bot to your test Discord server
@@ -58,6 +59,7 @@ admin_role_id=PASTE_YOUR_ADMIN_ROLE_ID
 env=development
 port=5000
 secret_key=dev-testing-secret
+app_origin=http://192.168.3.121:4173
 
 [logging]
 level=debug
@@ -79,22 +81,20 @@ format=text
 # Install dependencies
 npm install
 
-# Setup database
-npm -w @eternaldkp/backend run db:push
-
-# (Optional) Seed test data
-npm -w @eternaldkp/backend run db:seed
-
 # Build all packages
-npm run build --workspaces
+npm run build
 
 # Create logs directory
 mkdir -p logs
 ```
 
 - [ ] `npm install` completed
-- [ ] `npm run build --workspaces` succeeded
+- [ ] `npm run build` succeeded
 - [ ] `logs/` directory created
+
+Database setup is not yet implemented; login and profile data are kept in memory
+for this test. HTTP on a LAN exposes login codes and cookies to the network.
+Use only a trusted test network; HTTPS is required before real deployment.
 
 ---
 
@@ -158,7 +158,7 @@ curl http://localhost:5000/api/balances
 
 ```bash
 # Open in browser
-http://localhost:5173
+http://192.168.3.121:4173
 ```
 
 - [ ] Login page loads

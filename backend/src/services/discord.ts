@@ -87,8 +87,7 @@ export class DiscordService {
     });
 
     if (!response.ok) {
-      const error = await response.text();
-      throw new Error(`Discord token exchange failed: ${error}`);
+      throw new Error(`Discord token exchange failed (HTTP ${response.status})`);
     }
 
     return response.json();
@@ -133,13 +132,8 @@ export class DiscordService {
       throw new Error("DISCORD_SERVER_ID not configured");
     }
 
-    try {
-      const guilds = await this.getUserGuilds(accessToken);
-      return guilds.some((g) => g.id === this.cfg.discord.serverId);
-    } catch (error) {
-      console.error("Error checking user guilds:", error);
-      return false;
-    }
+    const guilds = await this.getUserGuilds(accessToken);
+    return guilds.some((g) => g.id === this.cfg.discord.serverId);
   }
 
   /**

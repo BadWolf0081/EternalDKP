@@ -1,77 +1,14 @@
-import React, { useState, useEffect } from "react";
+import React from "react";
 
-interface LoginPageProps {
-  onLoginStart: () => void;
-}
-
-export function LoginPage({ onLoginStart }: LoginPageProps) {
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  // Handle OAuth callback
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get("code");
-    const state = params.get("state");
-
-    if (code) {
-      handleOAuthCallback(code);
-    }
-  }, []);
-
-  const handleOAuthCallback = async (code: string) => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      const response = await fetch("http://localhost:5000/auth/discord/callback", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          code,
-          redirectUri: `${window.location.origin}/`,
-        }),
-      });
-
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.error || "Authentication failed");
-      }
-
-      // Reload to trigger auth check
-      window.location.href = "/";
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Authentication failed");
-      setLoading(false);
-    }
+export function LoginPage() {
+  const errors: Record<string, string> = {
+    invalid_state: "Login expired or could not be verified. Please try again.",
+    denied: "Discord authorization was cancelled.",
+    not_member: "You must be a member of the configured Discord server to sign in.",
+    failed: "Discord sign-in failed. Check the backend logs and try again.",
   };
-
-  const handleDiscordLogin = async () => {
-    try {
-      setError(null);
-      setLoading(true);
-      onLoginStart();
-
-      const redirectUri = window.location.origin;
-
-      const response = await fetch("http://localhost:5000/auth/discord/authorize", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ redirectUri }),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to get authorization URL");
-      }
-
-      const data = await response.json();
-      window.location.href = data.authUrl;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Login failed");
-      setLoading(false);
-    }
-  };
+  const errorCode = new URLSearchParams(window.location.search).get("auth_error");
+  const error = errorCode ? errors[errorCode] || errors.failed : null;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 text-white p-6 flex items-center justify-center">
@@ -100,10 +37,9 @@ export function LoginPage({ onLoginStart }: LoginPageProps) {
           )}
 
           {/* Discord Login Button */}
-          <button
-            onClick={handleDiscordLogin}
-            disabled={loading}
-            className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-600 disabled:cursor-not-allowed px-6 py-3 rounded-lg font-semibold transition flex items-center justify-center gap-3"
+          <a
+            href="/auth/discord/start"
+            className="w-full bg-indigo-600 hover:bg-indigo-700 px-6 py-3 rounded-lg font-semibold transition flex items-center justify-center gap-3"
           >
             <svg
               className="w-5 h-5"
@@ -113,8 +49,8 @@ export function LoginPage({ onLoginStart }: LoginPageProps) {
             >
               <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515a.074.074 0 0 0-.079.037c-.21.375-.444.864-.607 1.25a18.27 18.27 0 0 0-5.487 0c-.163-.386-.398-.875-.607-1.25a.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057a19.9 19.9 0 0 0 5.993 3.03a.078.078 0 0 0 .084-.028a14.975 14.975 0 0 0 1.293-2.1a.07.07 0 0 0-.038-.098a13.11 13.11 0 0 1-1.872-.892a.072.072 0 0 1-.007-.12a10.149 10.149 0 0 0 .372-.294a.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.294a.072.072 0 0 1-.006.12a12.96 12.96 0 0 1-1.873.892a.077.077 0 0 0-.037.099c.36.698.772 1.362 1.293 2.1a.074.074 0 0 0 .084.028a19.963 19.963 0 0 0 6.002-3.03a.079.079 0 0 0 .033-.057c.5-4.796-.838-8.95-3.549-12.676a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-.965-2.157-2.156c0-1.193.95-2.157 2.157-2.157c1.211 0 2.176.964 2.157 2.157c0 1.19-.946 2.157-2.157 2.157zm7.975 0c-1.183 0-2.157-.965-2.157-2.156c0-1.193.95-2.157 2.157-2.157c1.211 0 2.176.964 2.157 2.157c0 1.19-.946 2.157-2.157 2.157z" />
             </svg>
-            {loading ? "Redirecting..." : "Sign in with Discord"}
-          </button>
+            Sign in with Discord
+          </a>
 
           {/* Info */}
           <div className="mt-6 p-4 bg-slate-800 rounded-lg">

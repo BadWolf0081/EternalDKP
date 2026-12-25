@@ -44,9 +44,10 @@ export function ProfileCreation({ user, onProfileComplete }: ProfileCreationProp
 
       const cleanedAlts = alts.filter((alt) => alt.trim() !== "");
 
-      const response = await fetch("http://localhost:5000/auth/profile", {
+      const response = await fetch("/auth/profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
         body: JSON.stringify({
           mainCharacter: mainCharacter.trim(),
           alts: cleanedAlts,

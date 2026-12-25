@@ -1,332 +1,92 @@
-# Discord OAuth2 and Authentication Setup
+# Discord OAuth test setup
 
-This guide explains how to set up Discord authentication for EternalDKP.
+This is a test-only login. Sessions and profiles exist only in backend memory and
+are lost on restart; guild-scoped authorization and persistent identity are not
+implemented. The existing dashboard uses mock data. Do not use this as a
+production access-control system.
 
----
+## Configure Discord
 
-## 📋 Overview
+In the Discord Developer Portal, open your application, then **OAuth2** and add
+the exact redirect URL for the browser-facing origin. For the PM2 preview at
+`http://192.168.3.121:4173`, use:
 
-**Discord Authentication Flow:**
-1. User clicks "Sign in with Discord"
-2. Redirected to Discord authorization page
-3. User authorizes the app to read their profile and server membership
-4. EternalDKP exchanges authorization code for access token
-5. Backend verifies user is in the configured server
-6. User is prompted to create profile (main character + alts)
-7. User is logged in and can access the app
+```text
+http://192.168.3.121:4173/auth/discord/callback
+```
 
-**Access Control:**
-- ✅ **Server Membership** - Only users on the configured server can sign up
-- ✅ **Admin Roles** - Users with the admin role get admin access
-- ✅ **Guild Scoping** - Each guild has independent rosters and DKP
+Save the URL. If Discord rejects a non-loopback HTTP redirect, use a properly
+configured HTTPS origin for LAN testing, or test on the server itself using
+`http://localhost:4173/auth/discord/callback`. Register and configure the same
+origin in either case. HTTP traffic, including authorization codes and session
+cookies, is exposed to the network; use HTTP only for isolated testing.
 
----
+## Configure and run
 
-## 🔧 Prerequisites
-
-You'll need:
-1. **Discord Server** - The server where your guild members are
-2. **Discord Developer Application** - Your app credentials
-3. **Bot Token** - To verify server membership and roles
-4. **Server ID** - Your Discord server's ID
-5. **Admin Role ID** - Role ID for admins
-
----
-
-## 🚀 Step 1: Create Discord Application
-
-1. Go to **[Discord Developer Portal](https://discord.com/developers/applications)**
-2. Click "New Application"
-3. Enter app name: `EternalDKP` (or your name)
-4. Click "Create"
-5. Go to "OAuth2" > "General"
-6. Copy **Client ID** and **Client Secret**
-7. Add Redirect URLs:
-   - `http://localhost:3000/auth/discord/callback` (dev)
-   - `http://localhost:5173/auth/discord/callback` (dev alt)
-   - `https://yourdomain.com/auth/discord/callback` (production)
-
-8. Go to "Bot" tab
-9. Click "Add Bot"
-10. Under "TOKEN", click "Copy"
-11. This is your **Bot Token**
-
----
-
-## 🚀 Step 2: Create Discord Bot in Your Server
-
-1. In Developer Portal, go to "OAuth2" > "URL Generator"
-2. Select scopes: `bot`
-3. Select permissions:
-   - `Read Messages/View Channels`
-   - `Read Message History`
-   - `Send Messages` (for future bot features)
-4. Copy the generated URL
-5. Open URL in browser
-6. Select your server and authorize
-
-The bot is now in your server.
-
----
-
-## 🔑 Step 3: Get Your IDs
-
-### Server ID (Guild ID)
-
-1. Open Discord
-2. Enable "Developer Mode" (User Settings > App Settings > Advanced > Developer Mode)
-3. Right-click your server name
-4. Click "Copy Server ID"
-5. This is your **Server ID**
-
-### Admin Role ID
-
-1. Right-click the role you want to be admin
-2. Click "Copy Role ID"
-3. This is your **Admin Role ID**
-4. Members with this role automatically become DKP admins
-
----
-
-## ⚙️ Step 4: Configure EternalDKP
-
-Edit `config.ini`:
+Copy `config.ini.example` to `config.ini` if needed. Set these values without
+sharing or committing the secrets:
 
 ```ini
 [discord]
-# From Developer Portal > OAuth2 > General
-client_id=YOUR_CLIENT_ID_HERE
-client_secret=YOUR_CLIENT_SECRET_HERE
+client_id=YOUR_APPLICATION_ID
+client_secret=YOUR_APPLICATION_SECRET
+bot_token=YOUR_BOT_TOKEN
+server_id=YOUR_DISCORD_SERVER_ID
 
-# From Developer Portal > Bot > TOKEN
-bot_token=YOUR_BOT_TOKEN_HERE
-
-# Your Discord server ID
-server_id=YOUR_SERVER_ID_HERE
-
-# Admin role ID (optional, leave blank if no special admin role)
-admin_role_id=YOUR_ADMIN_ROLE_ID_HERE
+[server]
+app_origin=http://192.168.3.121:4173
 ```
 
-**Example:**
-```ini
-[discord]
-client_id=1234567890123456789
-client_secret=abcdef-1234567890-xyzabc
-bot_token=MTk4NjIyNDgzNzU2MjM5NTI1.Clwa7A.You2UpToTheQuote
-server_id=1234567890123456789
-admin_role_id=9876543210987654321
-```
+`APP_ORIGIN` overrides `app_origin`; it must match the browser URL exactly,
+including scheme and port, without a trailing slash. `DISCORD_CLIENT_ID`,
+`DISCORD_CLIENT_SECRET`, `DISCORD_BOT_TOKEN`, and `DISCORD_SERVER_ID` also
+override their respective settings. The bot token is for the optional bot;
+login verifies server membership using the OAuth `guilds` scope.
 
----
-
-## ✅ Verification
-
-### Check Configuration
+From the repository root, install dependencies, build, and start or restart the
+included PM2 processes:
 
 ```bash
-# Backend logs will show Discord configuration status
-npm -w @eternaldkp/backend run dev
-
-# Should see:
-# ✅ Configuration Loaded
-# ├── Discord: Configured
-# └── ...
+npm install
+npm run build
+mkdir -p logs
+pm2 start ecosystem.config.js
+# If already started instead:
+# pm2 restart ecosystem.config.js --update-env
 ```
 
-### Test OAuth Flow
+Open the configured origin and select **Sign in with Discord**. Discord sends
+the browser to `/auth/discord/callback`; the preview server proxies `/auth` and
+`/api` to the backend at `127.0.0.1:5000`. The backend validates a short-lived,
+one-use state bound to the browser, exchanges the code, checks the configured
+Discord server, and sets an HttpOnly session cookie.
 
-1. Start the app:
-   ```bash
-   npm run dev --workspaces
-   ```
+For Vite development, set `app_origin=http://localhost:5173` and register
+`http://localhost:5173/auth/discord/callback` instead. Keep the frontend and
+backend on the same host for the included Vite proxy. A backend port other than
+5000 requires setting `BACKEND_PROXY_TARGET` for the frontend process, for
+example `http://127.0.0.1:5001`.
 
-2. Frontend at `http://localhost:5173`
+## Troubleshooting
 
-3. Click "Sign in with Discord"
+- **Invalid redirect URI:** the portal URL must exactly match `app_origin` plus
+  `/auth/discord/callback`, including the port and scheme.
+- **Configured APP_ORIGIN error:** open the application using that exact origin,
+  not `localhost` or another IP.
+- **Not a member:** the Discord account must belong to `server_id`.
+- **Sign-in failed:** check `pm2 logs backend --err` and verify the client ID,
+  secret, server ID and Discord connectivity. Do not share secrets or log output
+  containing sensitive data.
+- **Login disappears after restart:** this is expected while sessions and
+  profiles are in memory.
 
-4. You should be:
-   - Redirected to Discord authorization
-   - Prompted to authorize EternalDKP
-   - Redirected back to app
-   - Prompted to create your profile
+Database migrations are not needed for this test. Before real deployment,
+implement persistent sessions and authorization, configure HTTPS and a real
+reverse proxy, and complete the security review.
 
----
-
-## 🎯 Authentication API Endpoints
-
-### Get Authorization URL
-```
-POST /auth/discord/authorize
-Content-Type: application/json
-
-{
-  "redirectUri": "http://localhost:5173/auth/discord/callback"
-}
-
-Response:
-{
-  "authUrl": "https://discord.com/oauth2/authorize?...",
-  "state": "random-state-token"
-}
-```
-
-### Handle OAuth Callback
-```
-POST /auth/discord/callback
-Content-Type: application/json
-
-{
-  "code": "auth-code-from-discord",
-  "redirectUri": "http://localhost:5173/auth/discord/callback"
-}
-
-Response:
-{
-  "success": true,
-  "user": {
-    "discordId": "user-discord-id",
-    "displayName": "UserName",
-    "email": "user@example.com",
-    "avatar": "avatar-url",
-    "verified": true
-  },
-  "accessToken": "oauth-access-token",
-  "message": "Please complete your profile to continue"
-}
-
-Error (not in server):
-{
-  "error": "Not a member of allowed server",
-  "message": "You must be a member of the allowed Discord server to sign up"
-}
-```
-
-### Create/Update Profile
-```
-POST /auth/profile
-Content-Type: application/json
-
-{
-  "mainCharacter": "CharacterName",
-  "alts": ["AltName1", "AltName2"]
-}
-
-Response:
-{
-  "success": true,
-  "message": "Profile saved",
-  "profile": {
-    "mainCharacter": "CharacterName",
-    "alts": ["AltName1", "AltName2"]
-  }
-}
-```
-
----
-
-## 🔒 Security Notes
-
-✅ **Implemented:**
-- CSRF protection with state tokens
-- OAuth2 authorization code flow (no token exposure)
-- Server membership verification
-- Role-based admin access
-- Secure bot token storage
-
-⚠️ **Best Practices:**
-- **Never** commit Discord tokens or secrets to git
-- Use `config.ini` for local dev (not committed)
-- Use environment variables for production
-- Rotate bot token if compromised: Developer Portal > Bot > Regenerate
-- Keep bot token private
-
----
-
-## 🚨 Troubleshooting
-
-### "Not a member of allowed server"
-
-**Problem:** User gets this error after authorizing
-**Solution:**
-1. User must join the Discord server first
-2. User Discord account must have permission to read the server
-
-### Bot not responding / permission errors
-
-**Problem:** Bot can't verify roles
-**Solution:**
-1. Ensure bot is in the server
-2. Ensure bot has "Read Members" permission
-3. Ensure admin role is not higher than bot role in role hierarchy
-
-### Invalid Client ID/Secret
-
-**Problem:** "Discord token exchange failed"
-**Solution:**
-1. Copy from Developer Portal again (don't edit)
-2. Verify no spaces before/after
-3. Ensure config.ini has correct section names: `[discord]`
-
-### CORS errors from Discord API
-
-**Problem:** OAuth callback fails with CORS error
-**Solution:**
-1. This shouldn't happen (server-to-server API calls)
-2. Check firewall/network doesn't block api.discord.com
-3. Verify backend can reach Discord API: `curl https://discord.com/api/v10/ping`
-
----
-
-## 📚 Discord API Documentation
-
-- [Discord OAuth2](https://discord.com/developers/docs/topics/oauth2)
-- [Guild Member Object](https://discord.com/developers/docs/resources/guild#guild-member-object)
-- [User Object](https://discord.com/developers/docs/resources/user#user-object)
-
----
-
-## 🔄 Environment Variables (Production)
-
-For production, use environment variables instead of config.ini:
+Run the mock-provider and preview-proxy checks with:
 
 ```bash
-export DISCORD_CLIENT_ID=your-client-id
-export DISCORD_CLIENT_SECRET=your-client-secret
-export DISCORD_BOT_TOKEN=your-bot-token
-export DISCORD_SERVER_ID=your-server-id
-export DISCORD_ADMIN_ROLE_ID=your-admin-role-id
+npm run build
+node --test backend/test/auth.test.mjs frontend/test/proxy.test.mjs
 ```
-
-Or in `docker-compose.yml`:
-
-```yaml
-environment:
-  DISCORD_CLIENT_ID: your-client-id
-  DISCORD_CLIENT_SECRET: your-client-secret
-  DISCORD_BOT_TOKEN: your-bot-token
-  DISCORD_SERVER_ID: your-server-id
-  DISCORD_ADMIN_ROLE_ID: your-admin-role-id
-```
-
----
-
-## ✅ Verification Checklist
-
-Before going live:
-
-- [ ] Discord application created
-- [ ] Bot added to your server
-- [ ] Client ID, Secret, Bot Token copied
-- [ ] Server ID found and verified
-- [ ] Admin role ID set (if applicable)
-- [ ] config.ini updated with all values
-- [ ] Backend builds without errors
-- [ ] OAuth flow tested (authorize → callback)
-- [ ] User can complete profile creation
-- [ ] Admin users get admin role
-
----
-
-**Last Updated:** 2026-12-25  
-**Status:** Integration complete, ready for database connection

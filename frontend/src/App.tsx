@@ -39,8 +39,9 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [authError, setAuthError] = useState(false);
 
-  const API_URL = "http://localhost:5000";
+  const API_URL = "";
 
   // Check authentication status on mount
   useEffect(() => {
@@ -53,9 +54,12 @@ export default function App() {
         if (response.ok) {
           const user = await response.json();
           setAuthUser(user);
+        } else if (response.status !== 401) {
+          throw new Error(`Authentication check failed: HTTP ${response.status}`);
         }
       } catch (error) {
         console.error("Failed to check auth:", error);
+        setAuthError(true);
       } finally {
         setAuthLoading(false);
       }
@@ -63,10 +67,6 @@ export default function App() {
 
     checkAuth();
   }, []);
-
-  const handleLoginStart = () => {
-    setAuthLoading(true);
-  };
 
   const handleProfileComplete = (profile: { mainCharacter: string; alts: string[] }) => {
     if (authUser) {
@@ -134,9 +134,22 @@ export default function App() {
     );
   }
 
+  if (authError) {
+    return (
+      <div className="min-h-screen bg-slate-900 text-white flex items-center justify-center">
+        <div className="text-center">
+          <p>Cannot reach the authentication service.</p>
+          <button className="mt-4 underline" onClick={() => window.location.reload()}>
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   // Not authenticated - show login page
   if (!authUser) {
-    return <LoginPage onLoginStart={handleLoginStart} />;
+    return <LoginPage />;
   }
 
   // Authenticated but profile not complete - show profile creation

@@ -29,6 +29,7 @@ export interface Config {
     env: string;
     port: number;
     secretKey: string;
+    appOrigin: string;
   };
   logging: {
     level: string;
@@ -50,6 +51,16 @@ export class ConfigManager {
 
   private loadConfig(): Config {
     // Priority: ENV > config.ini > defaults
+    const appOrigin = String(process.env.APP_ORIGIN || this.getFromIni("server", "app_origin", "http://localhost:5173"));
+    let parsedOrigin: URL;
+    try {
+      parsedOrigin = new URL(appOrigin);
+    } catch {
+      throw new Error("APP_ORIGIN must be a valid HTTP(S) origin");
+    }
+    if (!["http:", "https:"].includes(parsedOrigin.protocol) || parsedOrigin.origin !== appOrigin) {
+      throw new Error("APP_ORIGIN must be an HTTP(S) origin without a path or trailing slash");
+    }
     const dbUrl = process.env.DATABASE_URL || this.getFromIni("database", "url");
     const databaseConfig = {
       host: String(process.env.DB_HOST || this.getFromIni("database", "host", "127.0.0.1")),
@@ -80,6 +91,7 @@ export class ConfigManager {
         env: String(process.env.NODE_ENV || this.getFromIni("server", "env", "development")),
         port: parseInt(String(process.env.PORT || this.getFromIni("server", "port", "5000"))),
         secretKey: String(process.env.SECRET_KEY || this.getFromIni("server", "secret_key", "dev-secret")),
+        appOrigin,
       },
       logging: {
         level: String(process.env.LOG_LEVEL || this.getFromIni("logging", "level", "info")),

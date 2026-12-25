@@ -85,6 +85,11 @@ Each phase has entry criteria (deliverables from previous phase) and exit criter
 
 **Goal**: Enable Discord sign-in, role-based access control, membership management.
 
+**Testing increment**: Discord OAuth uses a configured callback and same-origin
+proxy for local/PM2 preview testing. Sessions and profiles remain in memory;
+guild authorization, persistent sessions, HTTPS deployment and live Discord
+verification remain open. This does not complete Phase 2.
+
 **Blockers**: Phase 1 complete; Discord OAuth app credentials available; admin bootstrap procedure decided.
 
 **Key Features**:

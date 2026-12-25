@@ -1,30 +1,53 @@
 /**
  * Discord OAuth2 authentication routes
  *
- * POST   /auth/discord/authorize      - Get Discord authorization URL
- * POST   /auth/discord/callback       - Exchange code for token and create user
+ * GET    /auth/discord/start          - Start Discord authorization
+ * GET    /auth/discord/callback       - Exchange code for token and create user
  * POST   /auth/profile                - Set user profile (main char, alts)
  * GET    /auth/me                     - Get current user (requires session)
  * POST   /auth/logout                 - Logout current user
  */
 
-import { Request, Response, Router } from "express";
+import { NextFunction, Request, Response, Router } from "express";
 import crypto from "crypto";
+import config from "../config.js";
 import discordService from "../services/discord.js";
 
 const router = Router();
 
 // Simple session storage (replace with database later)
-const sessions = new Map<string, { userId: string; userData: any; createdAt: number }>();
+interface UserData {
+  discordId: string;
+  displayName: string;
+  email: string;
+  avatar: string | null;
+  profileComplete: boolean;
+  mainCharacter: string | null;
+  alts: string[];
+}
+
+const sessions = new Map<string, { userId: string; userData: UserData; createdAt: number }>();
+const pendingStates = new Map<string, { browserToken: string; expiresAt: number }>();
+const sessionLifetime = 7 * 24 * 60 * 60 * 1000;
+const stateLifetime = 10 * 60 * 1000;
+const appOrigin = config.get().server.appOrigin;
+const redirectUri = `${appOrigin}/auth/discord/callback`;
+const secureCookie = new URL(appOrigin).protocol === "https:";
+const stateCookieOptions = {
+  httpOnly: true,
+  secure: secureCookie,
+  sameSite: "lax" as const,
+  path: "/auth/discord/callback",
+};
 
 interface AuthRequest extends Request {
   userId?: string;
   sessionId?: string;
-  user?: any;
+  user?: UserData;
 }
 
 // Middleware to check session
-const requireAuth = (req: AuthRequest, res: Response, next: Function) => {
+const requireAuth = (req: AuthRequest, res: Response, next: NextFunction) => {
   const sessionId = req.cookies?.sessionId;
 
   if (!sessionId) {
@@ -33,7 +56,8 @@ const requireAuth = (req: AuthRequest, res: Response, next: Function) => {
   }
 
   const session = sessions.get(sessionId);
-  if (!session) {
+  if (!session || Date.now() - session.createdAt >= sessionLifetime) {
+    sessions.delete(sessionId);
     res.status(401).json({ error: "Session expired" });
     return;
   }
@@ -44,45 +68,57 @@ const requireAuth = (req: AuthRequest, res: Response, next: Function) => {
   next();
 };
 
-/**
- * POST /auth/discord/authorize
- * Get Discord OAuth authorization URL
- */
-router.post("/discord/authorize", (req: AuthRequest, res: Response) => {
+const requireOrigin = (req: Request, res: Response, next: NextFunction) => {
+  if (req.get("origin") !== appOrigin) {
+    res.status(403).json({ error: "Invalid request origin" });
+    return;
+  }
+  next();
+};
+
+router.get("/discord/start", (req: Request, res: Response) => {
+  if (req.get("host")?.toLowerCase() !== new URL(appOrigin).host.toLowerCase()) {
+    res.status(400).send("Open the application using the configured APP_ORIGIN.");
+    return;
+  }
   try {
-    const { redirectUri } = req.body;
-
-    if (!redirectUri) {
-      res.status(400).json({ error: "redirectUri required" });
-      return;
+    for (const [key, pending] of pendingStates) {
+      if (pending.expiresAt <= Date.now()) pendingStates.delete(key);
     }
-
-    const state = crypto.randomBytes(16).toString("hex");
+    const state = crypto.randomBytes(32).toString("hex");
+    const browserToken = crypto.randomBytes(32).toString("hex");
     const authUrl = discordService.getAuthorizationUrl(redirectUri, state);
-
-    res.json({
-      authUrl,
-      state,
-    });
+    pendingStates.set(state, { browserToken, expiresAt: Date.now() + stateLifetime });
+    res.cookie("oauthBrowser", browserToken, { ...stateCookieOptions, maxAge: stateLifetime });
+    res.set("Cache-Control", "no-store").redirect(authUrl);
   } catch (error) {
     console.error("Authorization error:", error);
-    res.status(500).json({ error: "Failed to generate authorization URL" });
+    res.redirect(`${appOrigin}/?auth_error=failed`);
   }
 });
 
-/**
- * POST /auth/discord/callback
- * Exchange authorization code for token and create/authenticate user
- */
-router.post("/discord/callback", async (req: AuthRequest, res: Response) => {
+router.get("/discord/callback", async (req: AuthRequest, res: Response) => {
+  res.set("Cache-Control", "no-store");
+  const state = typeof req.query.state === "string" ? req.query.state : "";
+  const pending = pendingStates.get(state);
+  if (state) pendingStates.delete(state);
+  const browserToken = req.cookies?.oauthBrowser;
+  res.clearCookie("oauthBrowser", stateCookieOptions);
+  if (!pending || pending.expiresAt <= Date.now() || typeof browserToken !== "string" ||
+      browserToken !== pending.browserToken) {
+    res.redirect(`${appOrigin}/?auth_error=invalid_state`);
+    return;
+  }
+  if (req.query.error) {
+    res.redirect(`${appOrigin}/?auth_error=denied`);
+    return;
+  }
+  const code = typeof req.query.code === "string" ? req.query.code : "";
+  if (!code) {
+    res.redirect(`${appOrigin}/?auth_error=failed`);
+    return;
+  }
   try {
-    const { code, redirectUri } = req.body;
-
-    if (!code || !redirectUri) {
-      res.status(400).json({ error: "code and redirectUri required" });
-      return;
-    }
-
     const tokenData = await discordService.exchangeCodeForToken(code, redirectUri);
     const discordUser = await discordService.getCurrentUser(tokenData.access_token);
 
@@ -91,16 +127,13 @@ router.post("/discord/callback", async (req: AuthRequest, res: Response) => {
     );
 
     if (!inAllowedServer) {
-      res.status(403).json({
-        error: "Not a member of allowed server",
-        message: "You must be a member of the allowed Discord server to sign up",
-      });
+      res.redirect(`${appOrigin}/?auth_error=not_member`);
       return;
     }
 
     // Create session
     const sessionId = crypto.randomBytes(32).toString("hex");
-    const userData = {
+    const userData: UserData = {
       discordId: discordUser.id,
       displayName: discordUser.global_name || discordUser.username,
       email: discordUser.email,
@@ -112,6 +145,9 @@ router.post("/discord/callback", async (req: AuthRequest, res: Response) => {
       alts: [],
     };
 
+    if (typeof req.cookies?.sessionId === "string") {
+      sessions.delete(req.cookies.sessionId);
+    }
     sessions.set(sessionId, {
       userId: discordUser.id,
       userData,
@@ -121,22 +157,15 @@ router.post("/discord/callback", async (req: AuthRequest, res: Response) => {
     // Set session cookie
     res.cookie("sessionId", sessionId, {
       httpOnly: true,
-      secure: false, // Set to true in production with HTTPS
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      secure: secureCookie,
+      maxAge: sessionLifetime,
       sameSite: "lax",
     });
 
-    res.json({
-      success: true,
-      user: userData,
-      message: "Please complete your profile to continue",
-    });
+    res.redirect(`${appOrigin}/`);
   } catch (error) {
     console.error("Callback error:", error);
-    res.status(400).json({
-      error: "Authentication failed",
-      message: error instanceof Error ? error.message : "Unknown error",
-    });
+    res.redirect(`${appOrigin}/?auth_error=failed`);
   }
 });
 
@@ -150,7 +179,7 @@ router.post("/discord/callback", async (req: AuthRequest, res: Response) => {
  *   alts: ["AltName1", "AltName2"]
  * }
  */
-router.post("/profile", requireAuth, (req: AuthRequest, res: Response) => {
+router.post("/profile", requireOrigin, requireAuth, (req: AuthRequest, res: Response) => {
   try {
     const { mainCharacter, alts } = req.body;
 
@@ -243,7 +272,7 @@ router.get("/me", requireAuth, (req: AuthRequest, res: Response) => {
  * POST /auth/logout
  * Logout and invalidate session
  */
-router.post("/logout", (req: AuthRequest, res: Response) => {
+router.post("/logout", requireOrigin, (req: AuthRequest, res: Response) => {
   const sessionId = req.cookies?.sessionId;
 
   if (sessionId) {
