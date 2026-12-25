@@ -1,5 +1,19 @@
 # EverQuest imports
 
+## Temporary EQdkp Plus snapshot viewer
+
+The dashboard can display a pasted or locally selected text snapshot in the
+current browser only. It accepts ranked member rows separated by tabs (rank may
+be on its own line), with name, DKP and reported attendance as the first three
+member fields. Extra columns are ignored. It displays the source's attendance
+percentage and count without defining an attendance formula or time window.
+Invalid input is rejected rather than partially displayed.
+
+The snapshot is not sent to the server, shared, persisted, synchronized,
+imported into the ledger or treated as an authoritative roster. It disappears
+on refresh. Do not commit guild data or use this preview as a substitute for
+the authorized, audited import workflow below.
+
 Target EverQuest Live (not assumed identical to Project 1999). Candidate sources: in-game `/outputfile raidlist` and `/outputfile guild` outputs. Obtain sanitized real samples from EiE before implementing parsers or declaring support. Do not rely on a guessed format or command syntax; verify in the client and document supported builds.
 
 ## Workflow

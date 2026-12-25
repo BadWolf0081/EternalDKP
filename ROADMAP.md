@@ -111,6 +111,10 @@ verification remain open. This does not complete Phase 2.
 
 **Goal**: Implement append-only ledger, balance calculations, concurrent award safety.
 
+**Testing increment**: The dashboard supports a temporary, browser-only EQdkp
+Plus standings snapshot. It does not import ledger entries, persist data or
+provide authoritative or synchronized standings.
+
 **Blockers**: Phase 2 complete; GUILD_RULES.md finalized (account ownership, precision, awards, decay, corrections, etc.).
 
 **Key Features**:

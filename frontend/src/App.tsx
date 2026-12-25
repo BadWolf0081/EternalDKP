@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import "./index.css";
 import { LoginPage } from "./components/LoginPage";
 import { ProfileCreation } from "./components/ProfileCreation";
+import { MemberSnapshot } from "./components/MemberSnapshot";
 
 interface LootAward {
   id: string;
@@ -185,9 +186,11 @@ export default function App() {
           </button>
         </div>
 
+        <MemberSnapshot />
+
         {/* Balances Section */}
         <div className="mb-12">
-          <h2 className="text-2xl font-semibold mb-4">Account Balances</h2>
+          <h2 className="text-2xl font-semibold mb-4">Account Balances (demo)</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {balances.map((balance) => (
               <div key={balance.accountId} className="bg-slate-700 rounded-lg p-4">
@@ -201,7 +204,7 @@ export default function App() {
 
         {/* Loot History Section */}
         <div>
-          <h2 className="text-2xl font-semibold mb-4">Recent Loots</h2>
+          <h2 className="text-2xl font-semibold mb-4">Recent Loots (demo)</h2>
           <div className="bg-slate-700 rounded-lg overflow-hidden">
             <table className="w-full">
               <thead className="bg-slate-800">
