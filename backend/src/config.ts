@@ -166,7 +166,7 @@ export class ConfigManager {
       return this.config.database.url;
     }
     const { host, port, user, password, database } = this.config.database;
-    return `mysql://${user}:${password}@${host}:${port}/${database}`;
+    return `mysql://${encodeURIComponent(user)}:${encodeURIComponent(password)}@${host}:${port}/${encodeURIComponent(database)}`;
   }
 
   public logConfig(): void {

@@ -1,0 +1,29 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/profile"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model CharacterProfile {
+  discordId     String                     @id @db.VarChar(32)
+  mainCharacter String                     @db.VarChar(64)
+  alts          String                     @db.LongText
+  updatedAt     DateTime                   @updatedAt @db.DateTime(3)
+  revisions     CharacterProfileRevision[]
+}
+
+model CharacterProfileRevision {
+  id            String           @id @default(uuid()) @db.Char(36)
+  discordId     String           @db.VarChar(32)
+  mainCharacter String           @db.VarChar(64)
+  alts          String           @db.LongText
+  recordedAt    DateTime         @default(now()) @db.DateTime(3)
+  profile       CharacterProfile @relation(fields: [discordId], references: [discordId], onDelete: Restrict)
+
+  @@index([discordId, recordedAt])
+}
