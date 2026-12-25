@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
 import "./index.css";
+import { LoginPage } from "./components/LoginPage";
+import { ProfileCreation } from "./components/ProfileCreation";
 
 interface LootAward {
   id: string;
@@ -21,19 +23,89 @@ interface DkpBalance {
   balance: string;
 }
 
+interface AuthUser {
+  discordId: string;
+  displayName: string;
+  email: string;
+  avatar: string | null;
+  profileComplete: boolean;
+  mainCharacter: string | null;
+  alts: string[];
+}
+
 export default function App() {
   const [loots, setLoots] = useState<LootAward[]>([]);
   const [balances, setBalances] = useState<DkpBalance[]>([]);
   const [loading, setLoading] = useState(true);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
 
   const API_URL = "http://localhost:5000";
 
+  // Check authentication status on mount
   useEffect(() => {
+    const checkAuth = async () => {
+      try {
+        const response = await fetch(`${API_URL}/auth/me`, {
+          credentials: "include",
+        });
+
+        if (response.ok) {
+          const user = await response.json();
+          setAuthUser(user);
+        }
+      } catch (error) {
+        console.error("Failed to check auth:", error);
+      } finally {
+        setAuthLoading(false);
+      }
+    };
+
+    checkAuth();
+  }, []);
+
+  const handleLoginStart = () => {
+    setAuthLoading(true);
+  };
+
+  const handleProfileComplete = (profile: { mainCharacter: string; alts: string[] }) => {
+    if (authUser) {
+      setAuthUser({
+        ...authUser,
+        profileComplete: true,
+        mainCharacter: profile.mainCharacter,
+        alts: profile.alts,
+      });
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await fetch(`${API_URL}/auth/logout`, {
+        method: "POST",
+        credentials: "include",
+      });
+      setAuthUser(null);
+    } catch (error) {
+      console.error("Logout failed:", error);
+    }
+  };
+
+  useEffect(() => {
+    if (!authUser || !authUser.profileComplete) {
+      setLoading(false);
+      return;
+    }
+
     const fetchData = async () => {
       try {
         const [lootsRes, balancesRes] = await Promise.all([
-          fetch(`${API_URL}/api/loots?guildId=test-guild`),
-          fetch(`${API_URL}/api/balances?guildId=test-guild`),
+          fetch(`${API_URL}/api/loots?guildId=test-guild`, {
+            credentials: "include",
+          }),
+          fetch(`${API_URL}/api/balances?guildId=test-guild`, {
+            credentials: "include",
+          }),
         ]);
 
         const lootsData = await lootsRes.json();
@@ -49,16 +121,56 @@ export default function App() {
     };
 
     fetchData();
-  }, []);
+  }, [authUser]);
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 text-white flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 mx-auto mb-4"></div>
+          <p>Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Not authenticated - show login page
+  if (!authUser) {
+    return <LoginPage onLoginStart={handleLoginStart} />;
+  }
+
+  // Authenticated but profile not complete - show profile creation
+  if (!authUser.profileComplete) {
+    return <ProfileCreation user={authUser} onProfileComplete={handleProfileComplete} />;
+  }
 
   if (loading) {
-    return <div className="p-4">Loading...</div>;
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 text-white flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 mx-auto mb-4"></div>
+          <p>Loading dashboard...</p>
+        </div>
+      </div>
+    );
   }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 text-white p-6">
       <div className="max-w-6xl mx-auto">
-        <h1 className="text-4xl font-bold mb-8">EternalDKP</h1>
+        {/* Header with user info and logout */}
+        <div className="flex justify-between items-center mb-8">
+          <div>
+            <h1 className="text-4xl font-bold">EternalDKP</h1>
+            <p className="text-slate-400 text-sm mt-1">Welcome, {authUser.mainCharacter}</p>
+          </div>
+          <button
+            onClick={handleLogout}
+            className="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg transition text-sm"
+          >
+            Logout
+          </button>
+        </div>
 
         {/* Balances Section */}
         <div className="mb-12">

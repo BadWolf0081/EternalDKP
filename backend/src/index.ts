@@ -1,7 +1,9 @@
 import express, { Request, Response } from "express";
 import cors from "cors";
+import cookieParser from "cookie-parser";
 import config, { type ConfigManager } from "./config.js";
 import authRoutes from "./routes/auth.js";
+import bot from "./services/bot.js";
 
 // Inline types
 interface LootAward {
@@ -83,8 +85,9 @@ const mockBalances: DkpBalance[] = [
 ];
 
 // Middleware
-app.use(cors({ origin: cfg.api.corsOrigins }));
+app.use(cors({ origin: cfg.api.corsOrigins, credentials: true }));
 app.use(express.json());
+app.use(cookieParser());
 
 // Auth routes
 app.use("/auth", authRoutes);
@@ -135,9 +138,22 @@ app.get("/config", (req: Request, res: Response) => {
   });
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, async () => {
   config.logConfig();
   console.log(`\n✅ Backend running on http://localhost:${PORT}`);
   console.log(`📊 Frontend at http://localhost:5173`);
   console.log(`🧪 Demo mode (mock data)\n`);
+
+  // Start Discord bot if configured
+  if (cfg.discord.botToken) {
+    try {
+      await bot.start();
+      console.log(`🤖 Discord Bot started\n`);
+    } catch (error) {
+      console.error("❌ Failed to start Discord Bot:", error);
+      console.log("   The bot is optional. Auth will still work.\n");
+    }
+  } else {
+    console.log("⚠️  Discord bot not configured (DISCORD_BOT_TOKEN missing)\n");
+  }
 });
