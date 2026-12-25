@@ -1,15 +1,28 @@
 # Decision log
 
-| ID | Status | Decision |
-|---|---|---|
-| D001 | Confirmed | Original self-hosted EverQuest Live DKP site; first guild EiE on Povar. |
-| D002 | Confirmed | React/TypeScript/Vite/Tailwind/shadcn, Node/Express/Prisma/MariaDB, Discord OAuth2 and Docker Compose. |
-| D003 | Confirmed | No live bidding, auctions or Socket.IO in initial release. Manual loot only. |
-| D004 | Confirmed | Append-only ledger, configurable rules, raid imports, audit and security. |
-| D005 | Proposed | Modular monolith, REST, same-origin sessions, multi-guild-aware schema and npm workspaces. |
-| D006 | Proposed | Fixed-point DECIMAL(18,4), ledger-derived balance, transaction locks and one award per account/tick. |
-| D007 | Open | Guild rule specifics; see GUILD_RULES.md. |
-| D008 | Open | Release/license choice and exact dependency versions. |
-| D009 | Confirmed | Do not create an external repository or deploy during starter preparation. |
+| ID | Status | Date | Decision | Rationale | References |
+|---|---|---|---|---|---|
+| D001 | Confirmed | Starter | Original self-hosted EverQuest Live DKP site; first guild EiE on Povar. | Community-driven, cost-free, self-hosted control. | README.md |
+| D002 | Confirmed | Starter | React/TypeScript/Vite/Tailwind/shadcn, Node/Express/Prisma/MariaDB, Discord OAuth2 and Docker Compose. | Proven stack; active community; type safety; self-hosted DB; no paid APIs. | ARCHITECTURE.md |
+| D003 | Confirmed | Starter | No live bidding, auctions or Socket.IO in initial release. Manual loot only. | Scope reduction; auctions are separate enhancement. | AGENTS.md, ROADMAP.md |
+| D004 | Confirmed | Starter | Append-only ledger, configurable rules, raid imports, audit and security. | Immutable financial records; audit trail; guild customization. | docs/DATA_MODEL.md |
+| D005 | Proposed | Phase 1 | Modular monolith with npm workspaces; Express, React, shared TypeScript configs. | Single lockfile; type sharing; avoids premature microservices. | PHASE1_PLAN.md |
+| D006 | Proposed | Phase 1 | Fixed-point DECIMAL(18,4), ledger-derived balance, transaction locks and one award per account/tick. | Precision for DKP math; immutable balance; concurrency safety. | docs/DATA_MODEL.md |
+| D007 | Open | Phase 3 | Guild rule specifics (account ownership, precision, awards, attendance, decay, corrections). | Blocks ledger/raid implementation; requires officer input. | docs/GUILD_RULES.md |
+| D008 | Pending | Phase 1 | Node LTS version (20.x, 22.x, or other); Prisma version; exact MariaDB compatibility. | Version alignment; long-term support; dependency stability. | PHASE1_PLAN.md |
+| D009 | Confirmed | Starter | Do not create external repository, push to GitHub or deploy during starter preparation. | Security; owner retains control of public code release. | AGENTS.md |
+| D010 | Proposed | Phase 1 | Monorepo layout: packages/{backend, frontend, shared}; root tsconfig.json with strict mode. | Shared configurations; type safety; modularity. | PHASE1_PLAN.md |
+| D011 | Proposed | Phase 1 | ESLint + Prettier for linting/formatting; Vitest + Jest for unit/integration tests. | Consistency; type-aware linting; fast tests; real database integration. | PHASE1_PLAN.md |
+| D012 | Proposed | Phase 1 | GitHub Actions CI/CD: lint, typecheck, test, build on PR; Docker required for test MariaDB. | Automated quality gates; PR safety; reproducible builds. | PHASE1_PLAN.md |
+| D013 | Proposed | Phase 2 | Discord OAuth2: `identify` scope only; server-managed sessions; HttpOnly cookies; rotation after login. | Minimum permissions; session security; CSRF protection. | docs/SECURITY.md |
+| D014 | Proposed | Phase 1 | .env variables for secrets; .env.example with placeholders; docs/SECRET.md checklist. | No secrets in Git; clear setup for contributors; dev/prod consistency. | PHASE1_PLAN.md |
+| D015 | Open | Phase 4 | EverQuest import formats: exact specification for raidlist, guild roster, variant handling. | Blocks import parser; requires officer samples. | docs/IMPORTS.md |
 
-Add date, owner approval, rationale, rejected alternatives and affected documents as decisions are finalized.
+**How to Add Decisions**:
+1. Assign ID: continue from last (e.g., D016)
+2. Status: Proposed, Pending (approval), Confirmed, Open (blocked), Deferred (later phase)
+3. Date: phase name or calendar date (e.g., "Phase 1", "2024-12-25")
+4. Decision: concise statement (1–2 sentences)
+5. Rationale: why chosen; what problem it solves
+6. References: documents/links that justify the decision
+7. Update ROADMAP.md, affected docs and this table when status changes
