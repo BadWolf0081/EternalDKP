@@ -6,6 +6,21 @@ A self-hosted, modern DKP and raid management platform for EverQuest Live.
 
 ---
 
+## 📋 Current Status
+
+**Phase 2 ✅ COMPLETE** - Discord OAuth2 & Profile Creation  
+- Login with Discord working
+- Guild membership verification implemented
+- User profile creation (main character + alts)
+- Session management with cookies
+- Both servers running and fully integrated
+
+**Next**: Phase 3 - Database Integration (MariaDB persistence)
+
+📖 **Full Details**: See [PHASE_2_STATUS.md](PHASE_2_STATUS.md)
+
+---
+
 ## 🚀 Quick Start (Choose One)
 
 ### Option 1: Docker (Recommended)
