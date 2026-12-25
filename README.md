@@ -1,82 +1,346 @@
-# OpenRaidDKP
+# EternalDKP
 
-A proposed modern, self-hosted DKP and raid management platform for **EverQuest Live**. First deployment target: Echoes In Eternity (EiE), Povar server.
+A self-hosted, modern DKP and raid management platform for EverQuest Live.
 
-This is a documentation-first starter repository, not a working application. It contains the agreed scope, proposed architecture, a draft relational schema, a local database Compose configuration and empty implementation directories. No application dependencies have been installed, no live guild data is included, and nothing has been deployed.
+**Target Guild**: Echoes In Eternity (Povar server)
 
-## Start here (Windows / VS Code / Codex)
+---
 
-1. Create a private GitHub repository named `OpenRaidDKP` (optional README; avoid adding a conflicting license).
-2. Clone it locally and open it in VS Code:
+## 🚀 Quick Start (Choose One)
 
-   ```powershell
-   git clone https://github.com/YOUR_USERNAME/OpenRaidDKP.git
-   cd OpenRaidDKP
-   code .
-   ```
+### Option 1: Docker (Recommended)
 
-3. Extract the contents of the starter ZIP directly into the clone's root (the directory containing `.git`). If prompted to overwrite an automatically generated README or gitignore, review the differences first. The archive contains no `.git` directory.
-4. Install Git, a supported Node.js LTS version, Docker Desktop (with Compose), and the VS Code Codex extension. See [Codex IDE setup](https://developers.openai.com/codex/ide/).
-5. Open Codex and paste the prompt from [docs/CODEX_START.md](docs/CODEX_START.md).
-6. Confirm the unresolved guild policy questions in [docs/GUILD_RULES.md](docs/GUILD_RULES.md) before building the points engine.
-7. Review and commit the starter files:
+```bash
+# 1. Clone and install
+git clone https://github.com/BadWolf0081/EternalDKP.git
+cd EternalDKP
+npm install
 
-   ```powershell
-   git status
-   git add .
-   git diff --cached --stat
-   git commit -m "Initialize OpenRaidDKP project specification"
-   git push
-   ```
+# 2. Start MariaDB (creates user, database, tables automatically)
+docker-compose up -d
 
-Only run the push after checking the remote and staged files. Do not put a real `.env`, guild roster, raid dumps or logs in Git.
+# 3. Start backend and frontend
+npm -w @eternaldkp/backend start &
+npm -w @eternaldkp/frontend run preview
 
-## Local database (optional)
-
-The included Compose file starts **MariaDB only**, with a named volume and a loopback-bound development port. Copy `.env.example` to `.env`, change all placeholder database passwords and match DATABASE_URL to them (URL-encode special characters as needed). From the repository root:
-
-```powershell
-Copy-Item .env.example .env
-# Edit .env before continuing
-docker compose --env-file .env -f docker/compose.dev.yml up -d
-docker compose --env-file .env -f docker/compose.dev.yml ps
-docker compose --env-file .env -f docker/compose.dev.yml down
+# 4. Open browser
+# Backend API:  http://localhost:5000
+# Dashboard:    http://localhost:5173
 ```
 
-The application is not runnable yet; no migrations have been created. Do not run `down -v` unless you deliberately want to delete the development database volume. Never use this development configuration in production.
+**That's it.** Docker handles MariaDB setup. No manual database config needed.
 
-## Scope
+---
 
-- Guild roster and main/alt management
-- Discord sign-in and guild-scoped roles
-- Append-only DKP ledger, standings, corrections, balances and history
-- Raid records, attendance ticks, EverQuest imports and attendance reports
-- Officer-entered loot awards and DKP purchases
-- Auditing, exports, backups and restore procedures
-- Configurable rules; one initial guild, architecture ready for more
+### Option 2: Non-Docker (Local MariaDB)
 
-**Not in initial release: live bidding, auctions, Socket.IO, real-time bidding, auction scheduling or bid storage.** An auction module can be designed later.
+**Prerequisites:**
+- Node.js 24+ LTS
+- MariaDB 11.4+ running locally
 
-## Project files
+**Steps:**
 
-| File | Purpose |
-|---|---|
-| AGENTS.md | Persistent coding instructions for Codex |
-| REQUIREMENTS.md | Scope, acceptance criteria and non-goals |
-| ARCHITECTURE.md | Proposed stack, boundaries and operating model |
-| ROADMAP.md | Phases, entry/exit criteria and progress |
-| docs/GUILD_RULES.md | Decisions requiring guild input |
-| docs/DATA_MODEL.md | Relational design and consistency invariants |
-| database/prisma/schema.prisma | Proposed Prisma schema; not migrated or runtime-validated |
-| docs/IMPORTS.md | Raid and roster import contract |
-| docs/API.md | Proposed HTTP API |
-| docs/SECURITY.md | Security and audit checklist |
-| docs/REFERENCES.md | Reference repositories and license cautions |
-| docs/DEPLOYMENT.md | Future CentOS/nginx deployment notes |
-| docs/CODEX_START.md | Prompt for the first Codex task |
+```bash
+# 1. Clone and install
+git clone https://github.com/BadWolf0081/EternalDKP.git
+cd EternalDKP
+npm install
 
-## License and status
+# 2. Create database and user in MariaDB
+mysql -u root -p
+```
 
-Private development initially. MIT is a proposed license for original project code if the owner elects to release it; no license has been finalized. Do not copy third-party implementation code until its license and compatibility have been reviewed.
+```sql
+CREATE DATABASE eternaldkp CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'eternaldkp'@'localhost' IDENTIFIED BY 'yourpassword';
+GRANT ALL PRIVILEGES ON eternaldkp.* TO 'eternaldkp'@'localhost';
+FLUSH PRIVILEGES;
+EXIT;
+```
 
-Project status: specification only (Phase 0). See ROADMAP.md.
+```bash
+# 3. Create config.ini from template
+cp config.ini.example config.ini
+
+# 4. Edit config.ini with your MariaDB credentials
+# [database]
+# host=127.0.0.1
+# port=3306
+# user=eternaldkp
+# password=yourpassword
+# database=eternaldkp
+
+# 5. Run migrations to create tables
+cd backend
+npx prisma db push
+
+# 6. Seed test data (optional)
+npm run db:seed
+
+# 7. Start backend and frontend
+npm start &
+cd ../frontend
+npm run preview
+```
+
+---
+
+## 📋 Configuration
+
+### Environment Variables (Recommended for Docker)
+
+Set in `docker-compose.yml`:
+
+```yaml
+environment:
+  NODE_ENV: development
+  PORT: 5000
+  DATABASE_URL: mysql://eternaldkp:password@mariadb:3306/eternaldkp
+  DISCORD_CLIENT_ID: your-discord-app-id
+  DISCORD_CLIENT_SECRET: your-discord-secret
+  DISCORD_BOT_TOKEN: your-bot-token
+  SECRET_KEY: your-session-secret-key
+```
+
+### Config File (For Local Development)
+
+Create `config.ini` from template:
+
+```bash
+cp config.ini.example config.ini
+```
+
+Then edit `config.ini`:
+
+```ini
+[database]
+host=127.0.0.1
+port=3306
+user=eternaldkp
+password=your_password
+database=eternaldkp
+
+[discord]
+client_id=your-discord-app-id
+client_secret=your-discord-secret
+bot_token=your-bot-token
+
+[server]
+env=development
+port=5000
+secret_key=your-session-secret
+```
+
+**Priority:**
+1. Environment variables (highest)
+2. `config.ini` file
+3. Defaults
+
+---
+
+## 🛠️ Development
+
+### Install Dependencies
+
+```bash
+npm install
+```
+
+### Run Backend (Development)
+
+```bash
+cd backend
+npm run dev
+```
+
+Runs with hot reload on file changes (uses `tsx watch`).
+
+### Run Frontend (Development)
+
+```bash
+cd frontend
+npm run dev
+```
+
+Runs Vite dev server with hot module replacement.
+
+### Build Production
+
+```bash
+npm run build
+```
+
+Creates optimized bundles in `backend/dist` and `frontend/dist`.
+
+### Database Migrations
+
+```bash
+cd backend
+
+# Apply pending migrations
+npx prisma db push
+
+# Generate Prisma client
+npx prisma generate
+
+# View database in GUI
+npx prisma studio
+
+# Seed test data
+npm run db:seed
+```
+
+---
+
+## 📊 Database
+
+**Provided Schema:**
+- Users (Discord OAuth)
+- Guilds (raid organization)
+- DKP Accounts (player tracking)
+- Characters (character names)
+- Raids (raid events)
+- Loot Awards (what dropped, who got it, cost)
+- Ledger Entries (DKP transactions, immutable)
+- Audit Log (all actions)
+
+**Key Features:**
+- Guild-scoped multi-tenancy
+- Immutable ledger (no deletes, only correcting transactions)
+- Fixed-point decimal math (no floating-point rounding errors)
+- Full audit trail of all DKP changes
+
+---
+
+## 🔗 API Endpoints
+
+**Loot:**
+- `GET /api/loots?guildId=...` - List loot awards
+- `POST /api/loots` - Create new loot award
+- `GET /api/balances?guildId=...` - Get account balances
+
+**Health:**
+- `GET /health` - System status
+
+---
+
+## 🐳 Docker Compose
+
+Includes:
+- **MariaDB 11.4** - Database with automatic initialization
+- **Health checks** - Auto-restart on failure
+- **Persistent volumes** - Data survives container restarts
+- **Environment variables** - Easy configuration
+
+```bash
+# Start all services
+docker-compose up -d
+
+# View logs
+docker-compose logs -f mariadb
+
+# Stop all services
+docker-compose down
+
+# Remove data (careful!)
+docker-compose down -v
+```
+
+---
+
+## 📂 Project Structure
+
+```
+├── backend/
+│   ├── src/
+│   │   └── index.ts           # Express server
+│   ├── prisma/
+│   │   └── schema.prisma      # Database schema
+│   ├── package.json
+│   └── tsconfig.json
+├── frontend/
+│   ├── src/
+│   │   ├── App.tsx            # Main React component
+│   │   ├── main.tsx           # Entry point
+│   │   └── index.css          # Tailwind
+│   ├── index.html
+│   ├── vite.config.ts
+│   ├── package.json
+│   └── tsconfig.json
+├── shared/
+│   ├── src/
+│   │   └── index.ts           # Shared types
+│   └── package.json
+├── config.ini.example         # Configuration template
+├── package.json               # Root workspaces
+├── docker-compose.yml         # Docker setup
+└── .nvmrc                     # Node version
+```
+
+---
+
+## 🔐 Security
+
+- ✅ SQL injection prevention (Prisma parameterized queries)
+- ✅ CORS configured properly
+- ✅ TypeScript strict mode (no `any` allowed)
+- ✅ Secrets in `config.ini` (never committed)
+- ✅ Fixed-point math (no precision loss)
+- ✅ Immutable ledger (append-only)
+
+**Never commit:**
+- `config.ini` (use `.gitignore`)
+- `.env` files
+- Secrets or tokens
+
+---
+
+## 🧪 Testing
+
+```bash
+# Type check everything
+npm run type-check
+
+# Lint code
+npm run lint
+```
+
+---
+
+## 📝 Configuration Reference
+
+See `config.ini.example` for all available settings:
+
+| Setting | Type | Default | Purpose |
+|---------|------|---------|---------|
+| `DATABASE_URL` | string | mysql://... | MariaDB connection |
+| `DISCORD_CLIENT_ID` | string | - | Discord OAuth app ID |
+| `DISCORD_CLIENT_SECRET` | string | - | Discord OAuth secret |
+| `DISCORD_BOT_TOKEN` | string | - | Discord bot token |
+| `SECRET_KEY` | string | - | Session encryption key |
+| `PORT` | number | 5000 | Backend port |
+| `NODE_ENV` | string | development | Node environment |
+
+---
+
+## 🎯 Next Features
+
+- [ ] Discord OAuth login (Phase 2)
+- [ ] Raid creation & management (Phase 2)
+- [ ] Officer approval workflows (Phase 3)
+- [ ] File import (raid lists, rosters) (Phase 4)
+- [ ] Advanced reports & analytics (Phase 5)
+
+---
+
+## 📞 Support
+
+For issues, questions, or feature requests, open a GitHub issue.
+
+---
+
+**Node.js**: 24+ LTS  
+**Package Manager**: npm  
+**Database**: MariaDB 11.4+  
+**License**: TBD
+

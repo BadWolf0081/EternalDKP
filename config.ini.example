@@ -1,0 +1,65 @@
+# Configuration Template
+# 
+# IMPORTANT: 
+# - Copy this file to config.ini and edit with your values
+# - NEVER commit config.ini to git
+# - Use environment variables instead for Docker/CI/CD
+#
+# Priority: Environment Variables > config.ini > Defaults
+
+[database]
+# MariaDB connection details
+host=127.0.0.1
+port=3306
+user=eternaldkp
+password=changeme
+database=eternaldkp
+
+# Full connection string (overrides individual settings above if set)
+# url=mysql://eternaldkp:changeme@127.0.0.1:3306/eternaldkp
+
+[discord]
+# Discord OAuth2 Application (create at https://discord.com/developers/applications)
+client_id=
+client_secret=
+
+# Discord Bot Token (create bot at same URL, copy token)
+bot_token=
+
+[server]
+# Node environment: development, staging, production
+env=development
+
+# Backend port
+port=5000
+
+# Session/JWT secret key (generate with: openssl rand -hex 32)
+secret_key=change-me-to-random-hex-string
+
+[logging]
+# Log level: error, warn, info, debug
+level=info
+
+# Log format: json, text
+format=text
+
+[api]
+# API rate limiting
+rate_limit_requests=100
+rate_limit_window_ms=60000
+
+# CORS allowed origins (comma-separated)
+cors_origins=http://localhost:5173,http://localhost:3000
+
+[features]
+# Enable/disable features
+enable_imports=false
+enable_auctions=false
+enable_discord_sync=false
+
+[limits]
+# Max file upload size (bytes)
+max_upload_size=5242880
+
+# Max import batch size
+max_import_rows=1000

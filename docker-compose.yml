@@ -19,5 +19,29 @@ services:
       timeout: 3s
       retries: 10
 
+  # Backend (optional - for development with Docker)
+  # Uncomment to run backend in container too
+  # backend:
+  #   build:
+  #     context: .
+  #     dockerfile: backend/Dockerfile
+  #   container_name: eternaldkp-api
+  #   ports:
+  #     - "5000:5000"
+  #   environment:
+  #     NODE_ENV: development
+  #     PORT: 5000
+  #     DATABASE_URL: mysql://eternaldkp:password@mariadb:3306/eternaldkp
+  #     DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
+  #     DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
+  #     DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
+  #     SECRET_KEY: ${SECRET_KEY:-dev-secret-key}
+  #   depends_on:
+  #     mariadb:
+  #       condition: service_healthy
+  #   volumes:
+  #     - ./backend/src:/app/backend/src
+
 volumes:
   mariadb_data:
+

@@ -1,5 +1,6 @@
 import express, { Request, Response } from "express";
 import cors from "cors";
+import config, { type ConfigManager } from "./config.js";
 
 // Inline types
 interface LootAward {
@@ -28,7 +29,8 @@ interface LootResponse {
 }
 
 const app = express();
-const PORT = process.env.PORT || 5000;
+const cfg = config.get();
+const PORT = cfg.server.port;
 
 // Mock data for demo
 const mockLoots: LootAward[] = [
@@ -80,7 +82,7 @@ const mockBalances: DkpBalance[] = [
 ];
 
 // Middleware
-app.use(cors());
+app.use(cors({ origin: cfg.api.corsOrigins }));
 app.use(express.json());
 
 // Routes
@@ -108,11 +110,30 @@ app.get("/api/balances", (req: Request, res: Response) => {
 
 // Health check
 app.get("/health", (req: Request, res: Response) => {
-  res.json({ status: "ok", demo: true });
+  res.json({
+    status: "ok",
+    environment: cfg.server.env,
+    database: cfg.database.host,
+  });
+});
+
+// Config info (development only)
+app.get("/config", (req: Request, res: Response) => {
+  if (cfg.server.env !== "development") {
+    res.status(403).json({ error: "Not available in production" });
+    return;
+  }
+  const dbUrl = (config as any).getDatabaseUrl();
+  res.json({
+    database: dbUrl.replace(/password[^@]*@/, "password:***@"),
+    discord: cfg.discord.clientId ? "configured" : "not configured",
+    port: cfg.server.port,
+  });
 });
 
 app.listen(PORT, () => {
-  console.log(`\n✅ Server running on http://localhost:${PORT}`);
-  console.log(`📊 Frontend will be at http://localhost:5173`);
-  console.log(`🧪 Demo mode (mock data - no database needed)\n`);
+  config.logConfig();
+  console.log(`\n✅ Backend running on http://localhost:${PORT}`);
+  console.log(`📊 Frontend at http://localhost:5173`);
+  console.log(`🧪 Demo mode (mock data)\n`);
 });
