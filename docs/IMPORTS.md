@@ -106,6 +106,8 @@ its last DKP value. The page previews the result before posting.
   receives the DKP unless already paid for that raid) or rejects it.
 - A member adding an alt that already has its own history needs admin approval
   before the pools are shared. Unlinking the alt separates them again.
+- Once a main is linked, alts set on the old site are added to the member's
+  profile. Unlinking one of them also separates its DKP pool.
 - Retrying a submission does not post it twice, and the same raid name and
   attendees within 12 hours is refused unless marked as a separate raid.
 

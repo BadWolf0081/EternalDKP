@@ -123,6 +123,20 @@ test("shared-pool character links and main-change approval", { skip: !url && "TE
     assert.equal(detail.raid.note, "It's\\here");
     assert.equal(detail.attendees.length, 2);
     assert.equal((await history.listEvents()).events.length, 2);
+
+    // A linked main picks up the old site's alts, and both pages list the same ones.
+    await profiles.save("sync", "Aaa", ["Newbie"]);
+    assert.deepEqual((await profiles.get("sync")).alts, ["Newbie", "Bbb"]);
+    const alts = async () => (await history.readHistoryStandings(now)).members.find((m) => m.name === "Aaa").alts;
+    assert.deepEqual(await alts(), ["Bbb", "Newbie"]);
+
+    // Unlinking an old-site alt separates it, so it does not come back.
+    await profiles.unlink("sync", "Bbb", "admin");
+    assert.deepEqual((await profiles.get("sync")).alts, ["Newbie"]);
+    assert.deepEqual(await alts(), ["Newbie"]);
+
+    await profiles.unlink("sync", "Aaa", "admin");
+    await load();
   });
 
   await t.test("item previews are fetched once, as plain text, for exact known names only", async (s) => {

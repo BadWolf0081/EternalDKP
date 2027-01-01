@@ -51,8 +51,63 @@ async function hasHistory(tx: Prisma.TransactionClient, poolId: number) {
     ?? await tx.dkpAdjustment.findFirst({ where }));
 }
 
+/**
+ * Alts sharing the main's pool, such as ones set on the old site, that the profile does not
+ * list yet. Names another member holds are left alone.
+ */
+async function missingAlts(client: Prisma.TransactionClient, discordId: string) {
+  const profile = await client.characterProfile.findUnique({ where: { discordId } });
+  if (!profile?.mainCharacter) return null;
+  const roster = await loadRoster(client);
+  const main = roster.find(profile.mainCharacter);
+  if (!main) return null;
+  const alts: string[] = JSON.parse(profile.alts);
+  const listed = new Set([profile.mainCharacter, ...alts].map(key));
+  const candidates = roster.groups.get(roster.groupOf(main))!
+    .filter((c) => c.status !== "REJECTED" && !listed.has(key(c.name)))
+    .map((c) => c.name);
+  if (!candidates.length) return null;
+  const held = await client.characterClaim.findMany({
+    where: { nameKey: { in: candidates.map(key) }, discordId: { not: discordId } },
+  });
+  const taken = new Set(held.map((claim) => claim.nameKey));
+  const added = candidates.filter((name) => !taken.has(key(name)));
+  return added.length ? { main: profile.mainCharacter, alts, added } : null;
+}
+
+async function addPoolAlts(discordId: string): Promise<void> {
+  if (!(await missingAlts(db, discordId))) return;
+  try {
+    await transaction(async (tx) => {
+      const missing = await missingAlts(tx, discordId);
+      if (!missing) return;
+      await tx.characterClaim.createMany({
+        data: missing.added.map((name) => ({ nameKey: key(name), discordId })), skipDuplicates: true,
+      });
+      await store(tx, discordId, missing.main, [...missing.alts, ...missing.added]);
+    });
+  } catch (error) {
+    // The profile still loads; the next visit tries again.
+    console.error("Adding pool alts failed:", error instanceof Error ? error.message : error);
+  }
+}
+
+/** Gives an alt its own pool again when it was tied to a still-linked character by the old site. */
+async function splitImported(tx: Prisma.TransactionClient, name: string, stillLinked: string[]) {
+  const roster = await loadRoster(tx);
+  const alt = roster.find(name);
+  const kept = alt && stillLinked.map((linked) => roster.find(linked)).find((c) => c?.poolId === alt.poolId);
+  if (!alt || !kept) return;
+  if (alt.poolId !== alt.id) {
+    await tx.rosterCharacter.update({ where: { id: alt.id }, data: { poolId: alt.id } });
+  } else {
+    await tx.rosterCharacter.updateMany({ where: { poolId: alt.id, id: { not: alt.id } }, data: { poolId: kept.id } });
+  }
+}
+
 const profiles = {
   async get(discordId: string): Promise<Profile> {
+    await addPoolAlts(discordId);
     const [profile, pending, alts] = await Promise.all([
       db.characterProfile.findUnique({ where: { discordId } }),
       db.mainChangeRequest.findUnique({ where: { pendingKey: discordId } }),
@@ -251,6 +306,7 @@ const profiles = {
         data: removed.map((characterName) => ({ discordId, characterName, unlinkedBy: adminId })),
       });
       await store(tx, discordId, wasMain ? "" : main, wasMain ? [] : alts.filter((alt) => alt !== found));
+      if (!wasMain) await splitImported(tx, found, [main, ...alts.filter((alt) => alt !== found)]);
       await tx.mainChangeRequest.updateMany({
         where: { pendingKey: discordId, ...(wasMain ? {} : { toMain: found }) },
         data: { status: "CANCELLED", pendingKey: null },

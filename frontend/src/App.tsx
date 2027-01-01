@@ -140,7 +140,6 @@ export default function App() {
         <ProfilePage
           user={authUser}
           sharedDkp={poolRow?.dkp}
-          poolNames={poolRow ? [poolRow.name, ...(poolRow.alts ?? [])] : []}
           onChange={refresh}
         />
       );

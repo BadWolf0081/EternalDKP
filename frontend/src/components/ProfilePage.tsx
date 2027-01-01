@@ -6,12 +6,10 @@ import { ProfileCreation } from "./ProfileCreation";
 interface Props {
   user: AccountUser & { discordId: string; displayName: string; avatar: string | null };
   sharedDkp: string | undefined;
-  /** Every character in the user's DKP pool, including ones linked on the old site. */
-  poolNames: string[];
   onChange: () => Promise<void>;
 }
 
-export function ProfilePage({ user, sharedDkp, poolNames, onChange }: Props) {
+export function ProfilePage({ user, sharedDkp, onChange }: Props) {
   const [newAlt, setNewAlt] = useState("");
   const [error, setError] = useState<string | null>(null);
   const { mainCharacter, pendingAlts } = user;
@@ -29,8 +27,6 @@ export function ProfilePage({ user, sharedDkp, poolNames, onChange }: Props) {
   if (!mainCharacter) return <ProfileCreation user={user} onProfileComplete={() => void onChange()} />;
 
   const linked = [mainCharacter, ...user.alts];
-  const known = new Set([...linked, ...pendingAlts].map((name) => name.toLowerCase()));
-  const imported = poolNames.filter((name) => !known.has(name.toLowerCase()));
   const character = (name: string) => <a href={characterHref(name)} className="text-sky-400 hover:underline">{name}</a>;
 
   return (
@@ -63,12 +59,6 @@ export function ProfilePage({ user, sharedDkp, poolNames, onChange }: Props) {
           <li key={name} className="flex items-center gap-3">
             {character(name)}
             <span className="text-yellow-300">Alt waiting for admin approval</span>
-          </li>
-        ))}
-        {imported.map((name) => (
-          <li key={name} className="flex items-center gap-3">
-            {character(name)}
-            <span className="text-neutral-400">Shares this DKP from the old site</span>
           </li>
         ))}
       </ul>

@@ -115,6 +115,8 @@ export async function readHistoryStandings(now = Math.floor(Date.now() / 1000)) 
     })
     .map(({ group, pool, main, raid }) => {
       const alts = pool.filter((c) => c.id !== main.id && c.status !== "REJECTED").map((c) => c.name);
+      // Linked alts that have never raided are not on the roster but still belong in the list.
+      alts.push(...(roster.linkFor(main.name)?.alts.filter((name) => !roster.find(name)) ?? []));
       const attended = Number(raid?.d30 ?? 0);
       const item = lastItem.get(group);
       return {
