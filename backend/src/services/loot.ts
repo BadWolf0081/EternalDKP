@@ -47,7 +47,10 @@ export async function addLoot(raidId: number, entry: LootEntry, adminId: string)
   return db.$transaction(async (tx) => {
     // The same submission retried returns the entry it already made.
     const retried = await tx.lootItem.findUnique({ where: { entryKey: entry.entryKey } });
-    if (retried) return { itemId: retried.id, value: formatUnits(units(String(retried.value))) };
+    if (retried) {
+      if (retried.raidId !== raidId) throw new ProfileError("That drop is already charged on another raid.");
+      return { itemId: retried.id, value: formatUnits(units(String(retried.value))) };
+    }
 
     const raid = await tx.raid.findUnique({ where: { id: raidId } });
     if (!raid) throw new ProfileError("That raid no longer exists.");

@@ -261,6 +261,7 @@ STR: +7<span class="herosta">+3</span>  DEX: +5<br><a href="/x">Stun &amp; Snap<
     const added = await loot.addLoot(raidId, entry, "admin");
     assert.equal(added.value, "22.40");
     assert.deepEqual(await loot.addLoot(raidId, entry, "admin"), added);
+    await assert.rejects(loot.addLoot(raidId + 1, entry, "admin"), /another raid/);
     assert.equal((await dkp()).Aaa, (Number(spent) - 22.4).toFixed(2));
     const [row] = (await history.getRaid(raidId)).items;
     assert.deepEqual([row.name, row.buyer], ["100% Quill", "Bbb"]);
