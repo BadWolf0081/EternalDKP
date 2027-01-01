@@ -134,6 +134,14 @@ Admins can delete a raid from its page, which removes its attendance and DKP.
 A raid with loot or adjustments cannot be deleted. A copy of each deleted raid,
 with who deleted it, is kept in `RaidDeletion`.
 
+## Loot from an EverQuest log
+
+**Import loot from log** on a raid page reads `--Name has looted ... from ....--`
+lines from `eqlog_Name_server.txt` ("You" is that name). The file is read in the
+browser; only the items imported are sent. It lists loot from the raid's day by
+attendees, ticks items that have a DKP price, and charges nothing until
+confirmed. Importing the same log line again does not charge twice.
+
 ## Database versions and character links
 
 Character links, logins and imported standings are stored in MariaDB. After

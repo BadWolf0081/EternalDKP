@@ -221,11 +221,11 @@ export function RaidDetail({ id, permissions = [] }: { id: string; permissions?:
       <p className="text-sm text-neutral-300">{raid.value} DKP{raid.note ? ` • ${raid.note}` : ""}</p>
       {(canLoot || canDelete) && (
         <div className="flex flex-wrap items-center gap-3 text-sm">
-          {canLoot && (
-            <a href={`#raid/${raid.id}/add-item`} className="rounded bg-blue-600 px-3 py-1 font-semibold hover:bg-blue-700">
-              Add item
+          {canLoot && ([["add-item", "Add item"], ["import-loot", "Import loot from log"]] as const).map(([page, label]) => (
+            <a key={page} href={`#raid/${raid.id}/${page}`} className="rounded bg-blue-600 px-3 py-1 font-semibold hover:bg-blue-700">
+              {label}
             </a>
-          )}
+          ))}
           {canDelete && (
             <>
               <button

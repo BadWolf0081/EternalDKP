@@ -5,6 +5,7 @@ import { PublicStandings } from "./components/PublicStandings";
 import { AddItem } from "./components/AddItem";
 import { EventList, ItemList, RaidDetail, RaidList } from "./components/History";
 import { Permissions } from "./components/Permissions";
+import { LootImport } from "./components/LootImport";
 import { ProfilePage } from "./components/ProfilePage";
 import { AdminPage } from "./components/AdminPage";
 import { RaidUpload } from "./components/RaidUpload";
@@ -42,11 +43,12 @@ function selectedCharacter(): string | null {
 }
 
 function historyPage(hash: string, permissions: string[]) {
-  const addTo = /^#raid\/(\d+)\/add-item$/.exec(hash)?.[1];
-  if (addTo) {
-    return permissions.includes("loot")
-      ? <AddItem key={addTo} raidId={addTo} />
-      : <p>You do not have permission to add items.</p>;
+  const [, lootRaid, lootPage] = /^#raid\/(\d+)\/(add-item|import-loot)$/.exec(hash) ?? [];
+  if (lootRaid) {
+    if (!permissions.includes("loot")) return <p>You do not have permission to add items.</p>;
+    return lootPage === "add-item"
+      ? <AddItem key={lootRaid} raidId={lootRaid} />
+      : <LootImport key={lootRaid} raidId={lootRaid} />;
   }
   const [, page, id] = /^#(raids|raid|items|events)(?:\/(\d+))?$/.exec(hash) ?? [];
   if (page === "raids") return <RaidList key={id ?? "all"} eventId={id} permissions={permissions} />;

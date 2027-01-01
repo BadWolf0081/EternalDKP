@@ -10,7 +10,7 @@ interface Options {
 const DISCOUNTS = [35, 65];
 
 // Display only; the server works out the charge.
-const charged = (base: string, discount: number) =>
+export const charged = (base: string, discount: number) =>
   (Math.round((Math.round(Number(base) * 10_000) * (100 - discount)) / 100) / 10_000).toFixed(2);
 
 /** The only exact or single partial match for what has been typed. */
