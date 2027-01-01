@@ -43,12 +43,37 @@ function poolRaids(now: number, poolIds?: number[]) {
 }
 
 /** Raid DKP paid to each character, which for an uploaded raid may differ from who attended. */
-async function raidDkp(): Promise<Map<number, bigint>> {
-  const rows = await db.$queryRaw<{ characterId: number; earned: unknown }[]>`
+export async function raidDkp(client: Prisma.TransactionClient = db): Promise<Map<number, bigint>> {
+  const rows = await client.$queryRaw<{ characterId: number; earned: unknown }[]>`
     SELECT COALESCE(a.dkpTo, a.characterId) AS characterId, SUM(COALESCE(a.dkp, r.value)) AS earned
     FROM RaidAttendee a JOIN Raid r ON r.id = a.raidId
     GROUP BY COALESCE(a.dkpTo, a.characterId)`;
   return new Map(rows.map((row) => [Number(row.characterId), units(String(row.earned))]));
+}
+
+interface Amount {
+  characterId: number;
+  value: unknown;
+}
+
+/** Current DKP of every pool: raid DKP, less loot, plus adjustments. */
+export function poolBalances(
+  roster: Awaited<ReturnType<typeof loadRoster>>,
+  earnings: Map<number, bigint>,
+  items: Amount[],
+  adjustments: Amount[],
+): Map<number, bigint> {
+  const balance = new Map<number, bigint>();
+  const add = (characterId: number, amount: bigint) => {
+    const character = roster.byId.get(characterId);
+    if (!character) return;
+    const group = roster.groupOf(character);
+    balance.set(group, (balance.get(group) ?? 0n) + amount);
+  };
+  for (const [characterId, earned] of earnings) add(characterId, earned);
+  for (const item of items) add(item.characterId, -units(String(item.value)));
+  for (const adjustment of adjustments) add(adjustment.characterId, units(String(adjustment.value)));
+  return balance;
 }
 
 /** Dates of every raid that counts toward attendance, oldest first. */
@@ -84,19 +109,12 @@ export async function readHistoryStandings(now = Math.floor(Date.now() / 1000)) 
     const character = roster.byId.get(id);
     return character ? roster.groupOf(character) : undefined;
   };
-  const balance = new Map<number, bigint>();
-  const add = (characterId: number, amount: bigint) => {
-    const group = groupOfId(characterId);
-    if (group !== undefined) balance.set(group, (balance.get(group) ?? 0n) + amount);
-  };
-  for (const [characterId, earned] of raidEarnings) add(characterId, earned);
+  const balance = poolBalances(roster, raidEarnings, items, adjustments);
   const lastItem = new Map<number, (typeof items)[number]>();
   for (const item of items) {
-    add(item.characterId, -units(String(item.value)));
     const group = groupOfId(item.characterId);
     if (group !== undefined) lastItem.set(group, item);
   }
-  for (const adjustment of adjustments) add(adjustment.characterId, units(String(adjustment.value)));
 
   const raidsByPool = new Map(raids.map((row) => [row.poolId, row]));
   const recent = countSince(dates, now - 30 * DAY);
