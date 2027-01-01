@@ -57,10 +57,9 @@ level=info
 format=text
 
 [standings]
-# Temporary private EQdkp snapshot. Use an absolute path outside the repository.
+# Standings are PUBLIC. Load them with: npm run import:standings -- <file>
+# Optional absolute path; empty uses data/standings.tsv (ignored by Git).
 snapshot_path=
-# Explicitly approved Discord user IDs, comma-separated. Empty denies access.
-viewer_discord_ids=
 
 [api]
 # API rate limiting

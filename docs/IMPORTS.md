@@ -1,26 +1,33 @@
 # EverQuest imports
 
-## Temporary protected EQdkp Plus snapshot
+## Starting standings from EQdkp Plus
 
-The backend can serve a private, administrator-provided snapshot to explicitly
-approved Discord users who are still members of the configured Discord server.
-This is a temporary, single-guild mechanism, not the planned local membership
-and permissions system. Access is denied when it is not configured.
+Standings are **public**: anyone who can reach the site can read character
+names, DKP and attendance without logging in. Characters do not need a
+registered user.
 
-Store the text file outside the repository and restrict filesystem access to the
-backend user. Configure the absolute path and approved Discord user IDs in
-`config.ini`:
+1. On the old site's points page, copy the member rows and save them as a UTF-8
+   text file.
+2. From the repository root run `npm run import:standings -- <file>`.
+3. Reload the page; no restart is needed.
 
-```ini
-[standings]
-snapshot_path=/absolute/private/path/standings.tsv
-viewer_discord_ids=DISCORD_USER_ID_1,DISCORD_USER_ID_2
-```
+Each row is `rank, name, DKP, attendance`, tab-separated (the rank may be on its
+own line). Attendance is `75% (3/4)` or `N/A`. The columns that follow on the
+EQdkp points page (rank, class, last raid, last item, item date, type) are also
+read; they are recognized by the class name, so rows without a standard class
+show only name, DKP and attendance. An
+invalid row or duplicate name rejects the whole file and leaves the current
+standings unchanged. Each import replaces the standings and keeps the previous
+file as `.bak`.
 
-`STANDINGS_SNAPSHOT_PATH` and `STANDINGS_VIEWER_IDS` override those values.
-Restart the backend after changes; removing an ID takes effect after restart.
-The configured bot token must be valid and the bot must be in the configured
-server for the per-request membership check. Login alone does not grant access.
+The data is stored in `data/standings.tsv` (ignored by Git). Override it with an
+absolute `snapshot_path` under `[standings]` in `config.ini`, or
+`STANDINGS_SNAPSHOT_PATH`. Never commit guild data. Use HTTPS before real
+deployment.
+
+These are displayed start values, not ledger entries. Posting them as
+`OPENING_BALANCE` ledger entries remains future work.
+
 ## Deploying character links
 
 Character links and main-change approvals are stored in MariaDB. After pulling,
@@ -38,10 +45,7 @@ the database first. Do not use `prisma db push` for these tables on an existing
 database. Admin approval requires `admin_role_id`, `server_id` and `bot_token`
 under `[discord]`.
 
-This snapshot is not synchronized, imported into the ledger or treated as an
-authoritative roster. Never commit guild data. HTTP exposes session cookies and
-standings on the network; use HTTPS before real deployment. Persistent guild
-permissions and the audited import workflow below remain future work.
+## Planned EverQuest file imports
 
 Target EverQuest Live (not assumed identical to Project 1999). Candidate sources: in-game `/outputfile raidlist` and `/outputfile guild` outputs. Obtain sanitized real samples from EiE before implementing parsers or declaring support. Do not rely on a guessed format or command syntax; verify in the client and document supported builds.
 

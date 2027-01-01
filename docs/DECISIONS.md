@@ -18,7 +18,8 @@
 | D014 | Proposed | Phase 1 | .env variables for secrets; .env.example with placeholders; docs/SECRET.md checklist. | No secrets in Git; clear setup for contributors; dev/prod consistency. | PHASE1_PLAN.md |
 | D015 | Open | Phase 4 | EverQuest import formats: exact specification for raidlist, guild roster, variant handling. | Blocks import parser; requires officer samples. | docs/IMPORTS.md |
 | D016 | Superseded | 2026-12-25 | Browser-only EQdkp Plus snapshot preview. | Replaced at the owner's request by a protected shared snapshot. | docs/IMPORTS.md |
-| D017 | Proposed | 2026-12-25 | Temporary single-guild snapshot access requires an explicit viewer allowlist and current Discord server membership. | Default-deny protection while local membership and permissions remain unfinished. | docs/IMPORTS.md |
+| D017 | Superseded | 2026-12-25 | Temporary single-guild snapshot access requires an explicit viewer allowlist and current Discord server membership. | Replaced by D018. | docs/IMPORTS.md |
+| D018 | Confirmed | 2027-01-01 | Current standings are public without login. Characters and their DKP exist without a registered user. | Owner request: ease of access, and members can see DKP before registering. | docs/IMPORTS.md |
 | D019 | Confirmed | 2027-01-01 | Mains and alts share one DKP pool. Changing which character is the main for DKP awarding requires approval from a holder of the configured Discord admin role. Admins may currently approve their own requests. | Owner rule. | docs/GUILD_RULES.md |
 
 **How to Add Decisions**:

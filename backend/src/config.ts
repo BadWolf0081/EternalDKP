@@ -42,7 +42,6 @@ export interface Config {
   };
   standings: {
     snapshotPath: string;
-    viewerIds: string[];
   };
 }
 
@@ -107,9 +106,8 @@ export class ConfigManager {
         corsOrigins,
       },
       standings: {
-        snapshotPath: String(process.env.STANDINGS_SNAPSHOT_PATH || this.getFromIni("standings", "snapshot_path", "")),
-        viewerIds: String(process.env.STANDINGS_VIEWER_IDS || this.getFromIni("standings", "viewer_discord_ids", ""))
-          .split(",").map((id) => id.trim()).filter(Boolean),
+        snapshotPath: String(process.env.STANDINGS_SNAPSHOT_PATH || this.getFromIni("standings", "snapshot_path") ||
+          path.resolve(__dirname, "..", "..", "data", "standings.tsv")),
       },
     };
   }

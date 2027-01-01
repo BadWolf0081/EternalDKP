@@ -1,88 +1,179 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
+  rankByDkp,
   sortSnapshotMembers,
   type SnapshotMember,
   type SnapshotSortDirection,
   type SnapshotSortField,
 } from "../memberSnapshot";
 
-export function MemberSnapshot() {
-  const [members, setMembers] = useState<SnapshotMember[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [field, setField] = useState<SnapshotSortField>("name");
-  const [direction, setDirection] = useState<SnapshotSortDirection>("ascending");
+export const characterHref = (name: string) => `#character/${encodeURIComponent(name)}`;
 
-  useEffect(() => {
-    const controller = new AbortController();
-    const load = async () => {
-      try {
-        const response = await fetch("/api/standings", { credentials: "same-origin", signal: controller.signal });
-        if (!response.ok) {
-          throw new Error(response.status === 403
-            ? "You do not have permission to view standings."
-            : "Standings are unavailable. Contact an administrator.");
-        }
-        const data: { members: SnapshotMember[] } = await response.json();
-        if (!Array.isArray(data.members)) throw new Error("Invalid standings response.");
-        setMembers(data.members);
-      } catch (err) {
-        if (!controller.signal.aborted) {
-          console.error("Failed to load standings:", err);
-          setError(err instanceof Error ? err.message : "Could not load standings.");
-        }
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
-      }
-    };
-    void load();
-    return () => controller.abort();
-  }, []);
+const classColors: Record<string, string> = {
+  bard: "text-teal-300",
+  beastlord: "text-orange-400",
+  berserker: "text-lime-300",
+  cleric: "text-yellow-100",
+  druid: "text-emerald-400",
+  enchanter: "text-fuchsia-300",
+  magician: "text-pink-400",
+  monk: "text-neutral-100",
+  necromancer: "text-lime-200",
+  paladin: "text-rose-200",
+  ranger: "text-violet-400",
+  rogue: "text-yellow-300",
+  "shadow knight": "text-red-400",
+  shaman: "text-sky-400",
+  warrior: "text-amber-500",
+  wizard: "text-cyan-300",
+};
+
+const columns: { field: SnapshotSortField; label: string }[] = [
+  { field: "name", label: "Name" },
+  { field: "dkp", label: "Current" },
+  { field: "attendance", label: "Raids (30 days)" },
+  { field: "rank", label: "Rank" },
+  { field: "className", label: "Class" },
+  { field: "lastRaid", label: "Last Raid" },
+  { field: "lastItem", label: "Last Item" },
+  { field: "lastItemDate", label: "Last Item Date" },
+  { field: "type", label: "Type" },
+];
+
+const attendanceColor = (percent: number | null) =>
+  percent !== null && percent > 50 ? "text-green-400" : "text-neutral-400";
+
+const dkpColor = (dkp: string) => (dkp.startsWith("-") ? "text-red-400" : "text-green-400");
+
+const classColor = (name = "") => classColors[name.toLowerCase()] ?? "";
+
+interface Props {
+  members: SnapshotMember[];
+  updatedAt: string;
+  selectedName: string | null;
+}
+
+export function MemberSnapshot({ members, updatedAt, selectedName }: Props) {
+  const [search, setSearch] = useState("");
+  const [classFilter, setClassFilter] = useState("");
+  const [field, setField] = useState<SnapshotSortField>("dkp");
+  const [direction, setDirection] = useState<SnapshotSortDirection>("descending");
+  const ranks = rankByDkp(members);
+
+  if (selectedName !== null) {
+    const member = members.find((m) => m.name.toLowerCase() === selectedName.toLowerCase());
+    return (
+      <section aria-labelledby="character-title">
+        <a href="#" className="text-sm text-sky-400 underline">← Back to standings</a>
+        <h2 id="character-title" className="mt-3 text-3xl font-bold">{member?.name ?? selectedName}</h2>
+        {member ? (
+          <dl className="mt-4 grid gap-3 sm:grid-cols-3">
+            {[
+              ["Current DKP", member.dkp],
+              ["Raids (30 days)", member.attendance],
+              ["DKP position", `${ranks.get(member.id)} of ${members.length}`],
+              ["Class", member.className],
+              ["Rank", member.rank],
+              ["Type", member.type],
+              ["Last raid", member.lastRaid],
+              ["Last item", member.lastItem],
+              ["Last item date", member.lastItemDate],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded bg-neutral-800 p-4">
+                <dt className="text-sm text-neutral-400">{label}</dt>
+                <dd className="mt-1 text-xl font-semibold tabular-nums">{value ?? "—"}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <p className="mt-4 text-neutral-300">No character by this name is in the standings.</p>
+        )}
+      </section>
+    );
+  }
 
   const changeSort = (next: SnapshotSortField) => {
     if (next === field) {
       setDirection(direction === "ascending" ? "descending" : "ascending");
     } else {
       setField(next);
-      setDirection(next === "name" ? "ascending" : "descending");
+      setDirection(["dkp", "attendance", "lastRaid", "lastItemDate"].includes(next) ? "descending" : "ascending");
     }
   };
 
-  const heading = (label: string, key: SnapshotSortField) => (
-    <th scope="col" aria-sort={field === key ? direction : "none"} className="px-4 py-3 text-left">
-      <button type="button" onClick={() => changeSort(key)} className="font-semibold underline underline-offset-4">
-        {label}{field === key ? (direction === "ascending" ? " ↑" : " ↓") : ""}
-      </button>
-    </th>
+  const classes = [...new Set(members.flatMap((m) => (m.className ? [m.className] : [])))].sort();
+  const query = search.trim().toLowerCase();
+  const visible = sortSnapshotMembers(members, field, direction).filter(
+    (member) => member.name.toLowerCase().includes(query) && (!classFilter || member.className === classFilter),
   );
+  const control = "rounded border border-neutral-600 bg-neutral-800 px-2 py-1";
 
   return (
-    <section className="mb-12" aria-labelledby="member-snapshot-title">
-      <h2 id="member-snapshot-title" className="text-2xl font-semibold mb-2">Member standings</h2>
-      <p className="text-sm text-slate-300 mb-4">
-        Temporary EQdkp snapshot. Attendance and DKP are shown as reported in the source.
-      </p>
-      {loading ? <p>Loading standings...</p> : error ? <p role="alert" className="text-red-200">{error}</p> : members.length > 0 ? (
-        <div className="overflow-x-auto rounded-lg bg-slate-700">
-          <table className="w-full text-sm">
-            <caption className="sr-only">Imported local member standings</caption>
-            <thead className="bg-slate-800">
-              <tr>{heading("Name", "name")}{heading("Attendance", "attendance")}{heading("DKP total", "dkp")}</tr>
-            </thead>
-            <tbody className="divide-y divide-slate-600">
-              {sortSnapshotMembers(members, field, direction).map((member) => (
-                <tr key={member.id}>
-                  <td className="px-4 py-3">{member.name}</td>
-                  <td className="px-4 py-3">{member.attendance}</td>
-                  <td className="px-4 py-3 tabular-nums">{member.dkp}</td>
-                </tr>
+    <section aria-labelledby="standings-title">
+      <h2 id="standings-title" className="border-b border-neutral-700 pb-1 text-2xl">Standings</h2>
+      <div className="my-3 flex flex-wrap items-center gap-4 text-sm">
+        <label className="flex items-center gap-2">
+          Filter:
+          <select value={classFilter} onChange={(event) => setClassFilter(event.target.value)} className={control}>
+            <option value="">All classes</option>
+            {classes.map((name) => <option key={name}>{name}</option>)}
+          </select>
+        </label>
+        <input
+          type="search"
+          aria-label="Search characters"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search..."
+          className={`${control} w-56 max-w-full`}
+        />
+        <span className="text-neutral-400">
+          {visible.length} of {members.length} characters • Updated {new Date(updatedAt).toLocaleString()}
+        </span>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full whitespace-nowrap text-sm">
+          <caption className="sr-only">Guild member DKP standings</caption>
+          <thead className="border-b border-sky-500 bg-neutral-700">
+            <tr>
+              <th scope="col" className="w-12 px-3 py-2 text-right">#</th>
+              {columns.map((column) => (
+                <th
+                  key={column.field}
+                  scope="col"
+                  aria-sort={field === column.field ? direction : "none"}
+                  className="px-3 py-2 text-left"
+                >
+                  <button type="button" onClick={() => changeSort(column.field)} className="font-semibold hover:underline">
+                    {field === column.field ? (direction === "ascending" ? "▲ " : "▼ ") : ""}{column.label}
+                  </button>
+                </th>
               ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <p className="text-slate-300">No standings available.</p>
-      )}
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((member) => (
+              <tr key={member.id} className="odd:bg-neutral-900 even:bg-neutral-800 hover:bg-neutral-700">
+                <td className="px-3 py-2 text-right tabular-nums">{ranks.get(member.id)}</td>
+                <td className="px-3 py-2">
+                  <a href={characterHref(member.name)} className="text-sky-400 hover:underline">{member.name}</a>
+                </td>
+                <td className={`px-3 py-2 tabular-nums ${dkpColor(member.dkp)}`}>{member.dkp}</td>
+                <td className={`px-3 py-2 tabular-nums ${attendanceColor(member.attendancePercent)}`}>
+                  {member.attendance}
+                </td>
+                <td className="px-3 py-2">{member.rank ?? "—"}</td>
+                <td className={`px-3 py-2 ${classColor(member.className)}`}>{member.className ?? "—"}</td>
+                <td className="px-3 py-2 tabular-nums">{member.lastRaid ?? "—"}</td>
+                <td className="px-3 py-2">{member.lastItem ?? "—"}</td>
+                <td className="px-3 py-2 tabular-nums">{member.lastItemDate ?? "—"}</td>
+                <td className="px-3 py-2">{member.type ?? "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {visible.length === 0 && <p className="p-4 text-neutral-400">No matching characters.</p>}
+      </div>
     </section>
   );
 }

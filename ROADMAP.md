@@ -111,9 +111,10 @@ verification remain open. This does not complete Phase 2.
 
 **Goal**: Implement append-only ledger, balance calculations, concurrent award safety.
 
-**Testing increment**: The dashboard can show a temporary protected EQdkp Plus
-snapshot from a private file. It does not import ledger entries or provide
-authoritative or synchronized standings; local guild permissions remain open.
+**Testing increment**: The site shows public standings and character pages from
+an imported EQdkp Plus snapshot (`npm run import:standings`). It does not import
+ledger entries or provide synchronized standings; opening-balance ledger entries
+and persisted character links remain open.
 
 **Blockers**: Phase 2 complete; GUILD_RULES.md finalized (account ownership, precision, awards, decay, corrections, etc.).
 

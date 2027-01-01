@@ -1,29 +1,9 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import "./index.css";
-import { LoginPage } from "./components/LoginPage";
 import { ProfileCreation } from "./components/ProfileCreation";
 import { MemberSnapshot } from "./components/MemberSnapshot";
 import { AccountPanel, type AccountUser } from "./components/AccountPanel";
-
-interface LootAward {
-  id: string;
-  guildId: string;
-  raidId: string;
-  itemId: string;
-  accountId: string;
-  characterId: string;
-  itemName: string;
-  recipientName: string;
-  cost: string;
-  awardedAt: string;
-  reason?: string;
-}
-
-interface DkpBalance {
-  accountId: string;
-  accountLabel: string;
-  balance: string;
-}
+import type { SnapshotMember } from "./memberSnapshot";
 
 interface AuthUser extends AccountUser {
   discordId: string;
@@ -32,17 +12,37 @@ interface AuthUser extends AccountUser {
   avatar: string | null;
 }
 
+interface Standings {
+  members: SnapshotMember[];
+  updatedAt: string;
+}
+
+const loginErrors: Record<string, string> = {
+  invalid_state: "Login expired or could not be verified. Please try again.",
+  denied: "Discord authorization was cancelled.",
+  not_member: "You must be a member of the configured Discord server to sign in.",
+  failed: "Discord sign-in failed. Check the backend logs and try again.",
+};
+
+function selectedCharacter(): string | null {
+  const match = /^#character\/(.+)$/.exec(window.location.hash);
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
+}
+
 export default function App() {
-  const [loots, setLoots] = useState<LootAward[]>([]);
-  const [balances, setBalances] = useState<DkpBalance[]>([]);
-  const [loading, setLoading] = useState(true);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
-  const [authError, setAuthError] = useState(false);
+  const [standings, setStandings] = useState<Standings | null>(null);
+  const [standingsError, setStandingsError] = useState<string | null>(null);
+  const [selectedName, setSelectedName] = useState(selectedCharacter);
   const [linking, setLinking] = useState(false);
   const [accountError, setAccountError] = useState<string | null>(null);
 
-  const API_URL = "";
   const loadUser = async () => {
     try {
       const response = await fetch("/auth/me", { credentials: "same-origin" });
@@ -55,165 +55,60 @@ export default function App() {
     }
   };
 
-  // Check authentication status on mount
   useEffect(() => {
-    const checkAuth = async () => {
-      try {
-        const response = await fetch(`${API_URL}/auth/me`, {
-          credentials: "include",
-        });
+    const onHashChange = () => setSelectedName(selectedCharacter());
+    window.addEventListener("hashchange", onHashChange);
 
-        if (response.ok) {
-          const user = await response.json();
-          setAuthUser(user);
-        } else if (response.status !== 401) {
-          throw new Error(`Authentication check failed: HTTP ${response.status}`);
+    const loadStandings = async () => {
+      try {
+        const response = await fetch("/api/standings");
+        const data = await response.json();
+        if (!response.ok || !Array.isArray(data.members)) {
+          throw new Error(data.error || "Invalid standings response.");
         }
+        setStandings(data);
       } catch (error) {
-        console.error("Failed to check auth:", error);
-        setAuthError(true);
-      } finally {
-        setAuthLoading(false);
+        console.error("Failed to load standings:", error);
+        setStandingsError("Standings are unavailable. Contact an officer.");
       }
     };
 
-    checkAuth();
-  }, []);
+    // Login is optional, so an auth failure must not block the public standings.
     const checkAuth = async () => {
       await loadUser();
       setAuthLoading(false);
     };
 
-  const handleProfileComplete = (profile: { mainCharacter: string; alts: string[] }) => {
-    if (authUser) {
-      setAuthUser({
-        ...authUser,
-        profileComplete: true,
-        mainCharacter: profile.mainCharacter,
-        alts: profile.alts,
-      });
-    }
-  };
+    void loadStandings();
+    void checkAuth();
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
 
   const handleLogout = async () => {
     try {
-      await fetch(`${API_URL}/auth/logout`, {
-        method: "POST",
-        credentials: "include",
+      await fetch("/auth/logout", { method: "POST", credentials: "same-origin" });
       setAuthUser(null);
+      setLinking(false);
     } catch (error) {
       console.error("Logout failed:", error);
     }
   };
 
-  useEffect(() => {
-    if (!authUser || !authUser.profileComplete) {
-      setLoading(false);
-      return;
-    }
-
-    const fetchData = async () => {
-      try {
-        const [lootsRes, balancesRes] = await Promise.all([
-          fetch(`${API_URL}/api/loots?guildId=test-guild`, {
-            credentials: "include",
-          }),
-          fetch(`${API_URL}/api/balances?guildId=test-guild`, {
-            credentials: "include",
-          }),
-        ]);
-
-        const lootsData = await lootsRes.json();
-        const balancesData = await balancesRes.json();
-
-        setLoots(lootsData.loots || []);
-        setBalances(balancesData || []);
-      } catch (error) {
-        console.error("Failed to fetch data:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchData();
-  }, [authUser]);
-
-  if (authLoading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 text-white flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 mx-auto mb-4"></div>
-          <p>Loading...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (authError) {
-    return (
-      <div className="min-h-screen bg-slate-900 text-white flex items-center justify-center">
-        <div className="text-center">
-          <p>Cannot reach the authentication service.</p>
-          <button className="mt-4 underline" onClick={() => window.location.reload()}>
-            Try again
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  // Not authenticated - show login page
-  if (!authUser) {
-    return <LoginPage />;
-  }
-
-  // Authenticated but profile not complete - show profile creation
-  if (!authUser.profileComplete) {
-    return <ProfileCreation user={authUser} onProfileComplete={handleProfileComplete} />;
-  }
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 text-white flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 mx-auto mb-4"></div>
-          <p>Loading dashboard...</p>
-        </div>
-      </div>
-    );
-  }
+  const errorCode = new URLSearchParams(window.location.search).get("auth_error");
+  const loginError = errorCode ? loginErrors[errorCode] || loginErrors.failed : null;
+  // Mains and alts share one pool (D019). The imported row may still be under a former
+  // main, so fall back to the only linked character that has one.
+  const linked = new Set(
+    (authUser?.mainCharacter ? [authUser.mainCharacter, ...authUser.alts] : []).map((name) => name.toLowerCase()),
+  );
+  const linkedRows = standings?.members.filter((m) => linked.has(m.name.toLowerCase())) ?? [];
+  const poolRow = linkedRows.find((m) => m.name.toLowerCase() === authUser?.mainCharacter?.toLowerCase())
+    ?? (linkedRows.length === 1 ? linkedRows[0] : undefined);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 text-white p-6">
-      <div className="max-w-6xl mx-auto">
-        {/* Header with user info and logout */}
-        <div className="flex justify-between items-center mb-8">
-          <div>
-            <h1 className="text-4xl font-bold">EternalDKP</h1>
-            <p className="text-slate-400 text-sm mt-1">Welcome, {authUser.mainCharacter}</p>
-          </div>
-          <button
-            onClick={handleLogout}
-            className="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg transition text-sm"
-          >
-            Logout
-          </button>
-        </div>
-
-        <MemberSnapshot />
-
-        {/* Balances Section */}
-        <div className="mb-12">
-          <h2 className="text-2xl font-semibold mb-4">Account Balances (demo)</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {balances.map((balance) => (
-              <div key={balance.accountId} className="bg-slate-700 rounded-lg p-4">
-                <p className="text-slate-300 text-sm font-medium">{balance.accountLabel}</p>
-                <p className="text-3xl font-bold text-green-400 mt-2">{balance.balance}</p>
-                <p className="text-xs text-slate-400 mt-1">DKP</p>
-              </div>
-            ))}
-          </div>
+    <div className="min-h-screen bg-neutral-900 text-white">
+      <header className="bg-neutral-950">
+        <div className="flex min-h-[3rem] items-center justify-end gap-3 px-4 py-2">
           {!authLoading && (authUser ? (
             <div className="flex items-center gap-3 text-sm">
               <span>{authUser.displayName}</span>
@@ -227,37 +122,22 @@ export default function App() {
             </a>
           ))}
         </div>
-        <div>
-          <h2 className="text-2xl font-semibold mb-4">Recent Loots (demo)</h2>
-          <div className="bg-slate-700 rounded-lg overflow-hidden">
-            <table className="w-full">
-              <thead className="bg-slate-800">
-                <tr>
-                  <th className="px-6 py-3 text-left text-sm font-semibold">Item</th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold">Recipient</th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold">Cost</th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold">Date</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-600">
-                {loots.map((loot) => (
-                  <tr key={loot.id} className="hover:bg-slate-600 transition">
-                    <td className="px-6 py-3">{loot.itemName}</td>
-                    <td className="px-6 py-3">{loot.recipientName}</td>
-                    <td className="px-6 py-3 text-orange-400 font-semibold">{loot.cost}</td>
-                    <td className="px-6 py-3 text-slate-300">
-                      {new Date(loot.awardedAt).toLocaleDateString()}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {loots.length === 0 && (
-              <div className="p-6 text-center text-slate-400">No loot awards yet</div>
-            )}
-          </div>
+        <div className="px-6 py-4">
+          <p className="font-serif text-3xl font-bold italic">Echoes in Eternity</p>
+          <p className="text-sm text-neutral-400">Povar</p>
         </div>
-      </div>
+        <nav aria-label="Main" className="bg-neutral-700 px-6 py-2 text-sm">
+          <a href="#" className="hover:underline">Standings</a>
+        </nav>
+      </header>
+
+      <main className="space-y-4 px-4 py-4">
+        {loginError && (
+          <p role="alert" className="rounded border border-red-500 bg-red-500/20 px-4 py-3 text-sm text-red-200">
+            {loginError}
+          </p>
+        )}
+
         {authUser && !authUser.mainCharacter && (linking ? (
           <ProfileCreation
             user={authUser}
@@ -275,6 +155,14 @@ export default function App() {
         {authUser && <AccountPanel user={authUser} sharedDkp={poolRow?.dkp} onChange={loadUser} />}
         {accountError && <p role="alert" className="text-sm text-red-300">{accountError}</p>}
 
+        {standingsError ? (
+          <p role="alert" className="text-red-200">{standingsError}</p>
+        ) : standings ? (
+          <MemberSnapshot members={standings.members} updatedAt={standings.updatedAt} selectedName={selectedName} />
+        ) : (
+          <p>Loading standings...</p>
+        )}
+      </main>
     </div>
   );
 }

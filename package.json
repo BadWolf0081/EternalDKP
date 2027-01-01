@@ -13,6 +13,7 @@
   },
   "scripts": {
     "dev": "npm run -w backend dev & npm run -w frontend dev",
+    "import:standings": "npm run -w backend import:standings --",
     "build": "npm run -w shared build && npm run -w backend build && npm run -w frontend build",
     "test": "npm test -w backend && npm test -w frontend",
     "lint": "npm run lint -w backend && npm run lint -w frontend",
