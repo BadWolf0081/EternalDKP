@@ -30,6 +30,9 @@ const { default: sessions } = await import("../dist/services/sessions.js");
 // Never read whatever database config.ini points at.
 db.standingsCharacter.findMany = async () => [];
 db.rosterCharacter.findFirst = async () => null;
+let levels = [];
+db.rankRole.findMany = async () => levels;
+discord.getGuildMember = async () => ({ roles: ["officer-role"] });
 const active = new Map();
 sessions.login = async (user) => { active.set("test-session", user); return "test-session"; };
 sessions.find = async (token) => active.get(token) ?? null;
@@ -164,6 +167,12 @@ test("Discord login validates state, creates a session, and protects profile mut
     assert.equal((await request("/auth/admin/members", { headers: { cookie } })).status, 403);
     assert.equal((await request("/auth/admin/characters", { headers: { cookie } })).status, 403);
     assert.equal((await request("/auth/admin/raids", { method: "POST", headers: { ...headers, origin }, body: "{}" })).status, 403);
+    // A delegated officer gets only what was granted, and never the permissions page.
+    levels = [{ level: "officer", rankName: "Officer", roleId: "officer-role", permissions: '["characters"]' }];
+    assert.equal((await request("/auth/admin/main-changes", { headers: { cookie } })).status, 200);
+    assert.equal((await request("/auth/admin/raids", { method: "POST", headers: { ...headers, origin }, body: "{}" })).status, 403);
+    assert.equal((await request("/auth/admin/permissions", { headers: { cookie } })).status, 403);
+    levels = [];
     admin = true;
     assert.equal((await request("/auth/admin/main-changes", { headers: { cookie } })).status, 200);
 

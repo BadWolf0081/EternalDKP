@@ -160,6 +160,11 @@ character from the site; unlinking a main removes all of that member's links,
 and each removal is recorded in `CharacterUnlink`. Admin approval requires
 `admin_role_id`, `server_id` and `bot_token` under `[discord]`.
 
+**Admin → Officer permissions** (admin role only) picks the guild rank and Discord
+role for Officer and Junior Officer, and what each may manage. Both start with no
+role and no permissions. Anyone claiming an officer or junior officer character
+waits under Alt approvals until an admin verifies it.
+
 ## Planned EverQuest file imports
 
 Target EverQuest Live (not assumed identical to Project 1999). Candidate sources: in-game `/outputfile raidlist` and `/outputfile guild` outputs. Obtain sanitized real samples from EiE before implementing parsers or declaring support. Do not rely on a guessed format or command syntax; verify in the client and document supported builds.

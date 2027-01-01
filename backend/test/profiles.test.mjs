@@ -25,7 +25,7 @@ test("shared-pool character links and main-change approval", { skip: !url && "TE
   assert.deepEqual(await linked(), { username: "name", mainCharacter: null, alts: null });
 
   await profiles.save(user, main, [alt, alt.toUpperCase()]);
-  assert.deepEqual(await profiles.get(user), { mainCharacter: main, alts: [alt.toUpperCase()], pendingMain: null, pendingAlts: [] });
+  assert.deepEqual(await profiles.get(user), { mainCharacter: main, alts: [alt.toUpperCase()], pendingMain: null, pendingAlts: [], pendingOfficerMain: null });
   await profiles.save(user, main, [alt, extra]);
 
   await assert.rejects(profiles.save(user, alt, [main]), /admin approval/);
@@ -47,7 +47,7 @@ test("shared-pool character links and main-change approval", { skip: !url && "TE
     profiles.decide(second.id, "admin", true),
   ]);
   assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
-  assert.deepEqual(await profiles.get(user), { mainCharacter: alt, alts: [extra, main], pendingMain: null, pendingAlts: [] });
+  assert.deepEqual(await profiles.get(user), { mainCharacter: alt, alts: [extra, main], pendingMain: null, pendingAlts: [], pendingOfficerMain: null });
 
   await profiles.requestMainChange(user, "User", extra);
   await profiles.save(user, alt, [main]);
@@ -63,7 +63,7 @@ test("shared-pool character links and main-change approval", { skip: !url && "TE
   await assert.rejects(profiles.unlink(user, "Stranger", "admin"), /not linked/);
   await profiles.requestMainChange(user, "User", main);
   await profiles.unlink(user, main.toUpperCase(), "admin");
-  assert.deepEqual(await profiles.get(user), { mainCharacter: alt, alts: [], pendingMain: null, pendingAlts: [] });
+  assert.deepEqual(await profiles.get(user), { mainCharacter: alt, alts: [], pendingMain: null, pendingAlts: [], pendingOfficerMain: null });
   await profiles.save(other, main, []);
 
   await profiles.unlink(user, alt, "admin");
@@ -331,5 +331,52 @@ STR: +7<span class="herosta">+3</span>  DEX: +5<br><a href="/x">Stun &amp; Snap<
     await assert.rejects(site.saveBanner("data:image/png;base64,PHN2Zz4=", "admin"), /PNG, JPEG or WebP/);
     await site.saveBanner(null, "admin");
     assert.deepEqual(await site.getSite(), { guildName: "Guild", serverName: "Server", bannerUrl: null });
+  });
+
+  await t.test("officer characters wait for an admin to verify the claim", async () => {
+    const character = async (name, guildRank, poolId) => {
+      const row = await db.rosterCharacter.create({ data: { name, guildRank, poolId: poolId ?? 0 } });
+      if (poolId) return row;
+      return db.rosterCharacter.update({ where: { id: row.id }, data: { poolId: row.id } });
+    };
+    const chief = await character("Chief", "Officer");
+    await character("Chiefalt", "Alt", chief.id);
+    await character("Helper", "Junior Officer");
+    await character("Grunt", "Member");
+    const claimant = "c" + run;
+    const requests = async () => (await profiles.listAltRequests()).filter((r) => r.discordId === claimant);
+
+    // Claiming any character of an officer as a main links nothing until verified.
+    await profiles.save(claimant, "Chief", ["Grunt"], "Claimant");
+    let profile = await profiles.get(claimant);
+    assert.deepEqual([profile.mainCharacter, profile.pendingOfficerMain], [null, "Chief"]);
+    const [claim] = await requests();
+    assert.deepEqual([claim.asMain, claim.rankClaim], [true, true]);
+    await assert.rejects(profiles.decideAlt(claim.id, "officer", true), /Only an admin/);
+    await profiles.decideAlt(claim.id, "admin", true, true);
+    profile = await profiles.get(claimant);
+    assert.equal(profile.mainCharacter, "Chief");
+    assert.deepEqual(profile.alts.sort(), ["Chiefalt", "Grunt"]);
+
+    // An officer character added as an alt is held too; admins skip the wait for their own.
+    await profiles.save(claimant, "Chief", [...profile.alts, "Helper"], "Claimant");
+    assert.deepEqual((await profiles.get(claimant)).pendingAlts, ["Helper"]);
+    const [held] = await requests();
+    await profiles.decideAlt(held.id, "admin", false, true);
+    await profiles.save("boss" + run, "Helper", [], "Boss", true);
+    assert.equal((await profiles.get("boss" + run)).mainCharacter, "Helper");
+
+    const { accessFor, saveLevels } = await import("../dist/services/access.js");
+    const { default: discord } = await import("../dist/services/discord.js");
+    const { default: config } = await import("../dist/config.js");
+    Object.assign(config.get().discord, { serverId: "1", adminRoleId: "9" });
+    discord.hasAdminRole = async () => false;
+    discord.getGuildMember = async () => ({ roles: ["5"] });
+    assert.deepEqual((await accessFor("x")).permissions, []);
+    await saveLevels([
+      { level: "officer", rankName: "Officer", roleId: "4", permissions: ["site"] },
+      { level: "junior", rankName: "Junior Officer", roleId: "5", permissions: ["loot"] },
+    ], "admin");
+    assert.deepEqual(await accessFor("x"), { isAdmin: false, permissions: ["loot"] });
   });
 });

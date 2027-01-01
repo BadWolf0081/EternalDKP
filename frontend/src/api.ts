@@ -4,6 +4,9 @@ export interface AccountUser {
   pendingMain: string | null;
   pendingAlts: string[];
   isAdmin: boolean;
+  /** What this member may manage; admins have everything. */
+  permissions: string[];
+  pendingOfficerMain: string | null;
 }
 
 export const button = "rounded bg-neutral-700 px-3 py-1 text-sm hover:bg-neutral-600 disabled:opacity-50";

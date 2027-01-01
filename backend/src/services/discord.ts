@@ -167,6 +167,24 @@ export class DiscordService {
     return response.json();
   }
 
+  /** The server's roles, without @everyone (requires bot token). */
+  async getRoles(guildId: string): Promise<{ id: string; name: string }[]> {
+    if (!this.cfg.discord.botToken) {
+      throw new Error("DISCORD_BOT_TOKEN not configured");
+    }
+    const response = await fetch(`${DiscordService.DISCORD_API}/guilds/${guildId}/roles`, {
+      headers: { Authorization: `Bot ${this.cfg.discord.botToken}` },
+    });
+    if (!response.ok) {
+      throw new Error(`Failed to fetch guild roles (HTTP ${response.status})`);
+    }
+    const roles: { id: string; name: string; position: number }[] = await response.json();
+    return roles
+      .filter((role) => role.id !== guildId)
+      .sort((a, b) => b.position - a.position)
+      .map(({ id, name }) => ({ id, name }));
+  }
+
   /**
    * Check if user has admin role
    */

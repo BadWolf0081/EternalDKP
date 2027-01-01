@@ -17,6 +17,8 @@ interface AltRequest {
   displayName: string;
   characterName: string;
   mainCharacter: string;
+  rankClaim: boolean;
+  asMain: boolean;
 }
 
 interface NewCharacter {
@@ -42,9 +44,11 @@ const Decision = ({ onDecide }: { onDecide: (approve: boolean) => void }) => (
 
 const character = (name: string) => <a href={characterHref(name)} className="text-sky-400 hover:underline">{name}</a>;
 
-export function AdminPage({ mainNames, site, onChange }: {
-  mainNames: string[]; site: Site; onChange: () => Promise<void>;
+export function AdminPage({ isAdmin, permissions, mainNames, site, onChange }: {
+  isAdmin: boolean; permissions: string[]; mainNames: string[]; site: Site; onChange: () => Promise<void>;
 }) {
+  const can = (permission: string) => permissions.includes(permission);
+  const manageCharacters = can("characters");
   const [changes, setChanges] = useState<MainChange[]>([]);
   const [altRequests, setAltRequests] = useState<AltRequest[]>([]);
   const [newCharacters, setNewCharacters] = useState<NewCharacter[]>([]);
@@ -53,6 +57,7 @@ export function AdminPage({ mainNames, site, onChange }: {
   const [error, setError] = useState<string | null>(null);
 
   const load = async () => {
+    if (!manageCharacters) return;
     const [main, alts, characters, linked] = await Promise.all(
       ["main-changes", "alt-requests", "characters", "members"].map((path) => get(`/auth/admin/${path}`)),
     );
@@ -81,15 +86,19 @@ export function AdminPage({ mainNames, site, onChange }: {
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">Admin</h1>
       <div className="flex flex-wrap gap-2">
-        <a href="#admin/raid-upload" className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold hover:bg-blue-700">
-          Upload a raid dump
-        </a>
-        <a href="#admin/adjustments" className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold hover:bg-blue-700">
-          DKP adjustments
-        </a>
+        {([
+          [can("raids.add"), "#admin/raid-upload", "Upload a raid dump"],
+          [can("adjustments"), "#admin/adjustments", "DKP adjustments"],
+          [isAdmin, "#admin/permissions", "Officer permissions"],
+        ] as const).filter(([shown]) => shown).map(([, href, label]) => (
+          <a key={href} href={href} className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold hover:bg-blue-700">
+            {label}
+          </a>
+        ))}
       </div>
       {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
 
+      {manageCharacters && <>
       <Panel title="New characters" empty={!newCharacters.length}>
         <datalist id="main-names">{mainNames.map((name) => <option key={name} value={name} />)}</datalist>
         {newCharacters.map((item) => (
@@ -136,7 +145,15 @@ export function AdminPage({ mainNames, site, onChange }: {
         {altRequests.map((request) => (
           <li key={request.id} className="flex flex-wrap items-center gap-3">
             <span>
-              {request.displayName}: add {character(request.characterName)} (has its own DKP) to {character(request.mainCharacter)}
+              {request.displayName}:{" "}
+              {request.asMain ? (
+                <>claims officer character {character(request.characterName)} as their main</>
+              ) : (
+                <>
+                  add {character(request.characterName)} ({request.rankClaim ? "officer character" : "has its own DKP"}) to{" "}
+                  {character(request.mainCharacter)}
+                </>
+              )}
             </span>
             <Decision onDecide={(approve) => run(() => send(`/auth/admin/alt-requests/${request.id}`, { approve }))} />
           </li>
@@ -156,10 +173,11 @@ export function AdminPage({ mainNames, site, onChange }: {
         members={members}
         onUnlink={(discordId, name) => run(() => send("/auth/admin/unlink", { discordId, name }))}
       />
+      </>}
 
-      <DecaySettings onChange={onChange} />
+      {can("decay") && <DecaySettings onChange={onChange} />}
 
-      <SiteSettings site={site} onChange={onChange} />
+      {can("site") && <SiteSettings site={site} onChange={onChange} />}
     </div>
   );
 }

@@ -24,7 +24,18 @@ export function ProfilePage({ user, sharedDkp, onChange }: Props) {
     await onChange();
   };
 
-  if (!mainCharacter) return <ProfileCreation user={user} onProfileComplete={() => void onChange()} />;
+  if (!mainCharacter) {
+    return (
+      <>
+        {user.pendingOfficerMain && (
+          <p role="status" className="mb-3 text-sm text-yellow-300">
+            Waiting for an admin to verify {user.pendingOfficerMain} as your main. Saving a different main replaces this request.
+          </p>
+        )}
+        <ProfileCreation user={user} onProfileComplete={() => void onChange()} />
+      </>
+    );
+  }
 
   const linked = [mainCharacter, ...user.alts];
   const character = (name: string) => <a href={characterHref(name)} className="text-sky-400 hover:underline">{name}</a>;
@@ -96,7 +107,7 @@ export function ProfilePage({ user, sharedDkp, onChange }: Props) {
         <button type="submit" className={button}>Add alt</button>
       </form>
       <p className="mt-2 text-xs text-neutral-400">
-        An alt that already has its own DKP or attendance needs admin approval.
+        An alt that is an officer character, or already has its own DKP or attendance, needs admin approval.
       </p>
     </section>
   );

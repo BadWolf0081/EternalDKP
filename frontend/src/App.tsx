@@ -4,6 +4,7 @@ import { MemberSnapshot } from "./components/MemberSnapshot";
 import { PublicStandings } from "./components/PublicStandings";
 import { AddItem } from "./components/AddItem";
 import { EventList, ItemList, RaidDetail, RaidList } from "./components/History";
+import { Permissions } from "./components/Permissions";
 import { ProfilePage } from "./components/ProfilePage";
 import { AdminPage } from "./components/AdminPage";
 import { RaidUpload } from "./components/RaidUpload";
@@ -40,14 +41,16 @@ function selectedCharacter(): string | null {
   }
 }
 
-function historyPage(hash: string, isAdmin?: boolean) {
+function historyPage(hash: string, permissions: string[]) {
   const addTo = /^#raid\/(\d+)\/add-item$/.exec(hash)?.[1];
   if (addTo) {
-    return isAdmin ? <AddItem key={addTo} raidId={addTo} /> : <p>Sign in as an admin to add items.</p>;
+    return permissions.includes("loot")
+      ? <AddItem key={addTo} raidId={addTo} />
+      : <p>You do not have permission to add items.</p>;
   }
   const [, page, id] = /^#(raids|raid|items|events)(?:\/(\d+))?$/.exec(hash) ?? [];
-  if (page === "raids") return <RaidList key={id ?? "all"} eventId={id} isAdmin={isAdmin} />;
-  if (page === "raid" && id) return <RaidDetail key={id} id={id} isAdmin={isAdmin} />;
+  if (page === "raids") return <RaidList key={id ?? "all"} eventId={id} permissions={permissions} />;
+  if (page === "raid" && id) return <RaidDetail key={id} id={id} permissions={permissions} />;
   if (page === "items") return <ItemList />;
   if (page === "events") return <EventList />;
   return null;
@@ -167,16 +170,22 @@ export default function App() {
         />
       );
     }
-    if (!["#admin", "#admin/raid-upload", "#admin/adjustments"].includes(hash)) return null;
-    // The server enforces admin access; this only avoids showing a page that cannot work.
-    if (!authUser?.isAdmin) return authLoading ? <p>Loading...</p> : <p>Admins only.</p>;
-    if (hash === "#admin/raid-upload") return <RaidUpload />;
+    if (!["#admin", "#admin/raid-upload", "#admin/adjustments", "#admin/permissions"].includes(hash)) return null;
+    // The server enforces access; this only avoids showing a page that cannot work.
+    const denied = <p>You do not have permission to see this.</p>;
+    if (!authUser?.permissions.length) return authLoading ? <p>Loading...</p> : denied;
+    if (hash === "#admin/raid-upload") return authUser.permissions.includes("raids.add") ? <RaidUpload /> : denied;
     if (hash === "#admin/adjustments") {
-      return <AdjustDkp members={standings?.members ?? []} onChange={loadStandings} />;
+      return authUser.permissions.includes("adjustments")
+        ? <AdjustDkp members={standings?.members ?? []} onChange={loadStandings} />
+        : denied;
     }
+    if (hash === "#admin/permissions") return authUser.isAdmin ? <Permissions /> : denied;
     if (!site) return <p>Loading...</p>;
     return (
       <AdminPage
+        isAdmin={authUser.isAdmin}
+        permissions={authUser.permissions}
         mainNames={standings?.members.map((m) => m.name) ?? []}
         site={site}
         onChange={async () => { await Promise.all([refresh(), loadSite()]); }}
@@ -188,7 +197,7 @@ export default function App() {
   if (authUser) {
     links.push(["#raids", "Raids"], ["#items", "Items"], ["#events", "Events"], ["#profile", "My characters"]);
   }
-  if (authUser?.isAdmin) links.push(["#admin", "Admin"]);
+  if (authUser?.permissions.length) links.push(["#admin", "Admin"]);
 
   const standingsPage = standingsError ? (
     <p role="alert" className="text-red-200">{standingsError}</p>
@@ -197,7 +206,7 @@ export default function App() {
       members={standings.members}
       updatedAt={standings.updatedAt}
       selectedName={selectedName}
-      isAdmin={authUser?.isAdmin}
+      isAdmin={authUser?.permissions.includes("loot")}
       onChange={loadStandings}
     />
   ) : (
@@ -257,7 +266,7 @@ export default function App() {
         )}
         {accountError && <p role="alert" className="text-sm text-red-300">{accountError}</p>}
 
-        {authUser ? accountPage() ?? historyPage(hash, authUser.isAdmin) ?? standingsPage : visitorPage()}
+        {authUser ? accountPage() ?? historyPage(hash, authUser.permissions) ?? standingsPage : visitorPage()}
       </main>
     </div>
   );

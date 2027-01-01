@@ -153,7 +153,7 @@ const AdjustmentTable = ({ adjustments }: { adjustments: Adjustment[] }) => (
 const Title = ({ children }: { children: React.ReactNode }) =>
   <h2 className="mb-3 border-b border-neutral-700 pb-1 text-2xl">{children}</h2>;
 
-export function RaidList({ eventId, isAdmin }: { eventId?: string; isAdmin?: boolean }) {
+export function RaidList({ eventId, permissions = [] }: { eventId?: string; permissions?: string[] }) {
   const [page, setPage] = useState(1);
   const { data, error } = useApi<{ raids: Raid[]; total: number; pageSize: number; event: string | null }>(
     `/api/history/raids?page=${page}${eventId ? `&event=${eventId}` : ""}`,
@@ -162,7 +162,7 @@ export function RaidList({ eventId, isAdmin }: { eventId?: string; isAdmin?: boo
   return (
     <section>
       <Title>{data.event ? `Raids: ${data.event}` : "Raids"}</Title>
-      {isAdmin && (
+      {permissions.includes("raids.add") && (
         <a href="#admin/raid-upload" className="mb-3 inline-block rounded bg-blue-600 px-4 py-2 text-sm font-semibold hover:bg-blue-700">
           New raid
         </a>
@@ -173,7 +173,9 @@ export function RaidList({ eventId, isAdmin }: { eventId?: string; isAdmin?: boo
   );
 }
 
-export function RaidDetail({ id, isAdmin }: { id: string; isAdmin?: boolean }) {
+export function RaidDetail({ id, permissions = [] }: { id: string; permissions?: string[] }) {
+  const canLoot = permissions.includes("loot");
+  const canDelete = permissions.includes("raids.delete");
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [version, setVersion] = useState(0);
@@ -217,20 +219,26 @@ export function RaidDetail({ id, isAdmin }: { id: string; isAdmin?: boolean }) {
     <section className="space-y-4">
       <Title>{raid.event ?? "Unknown event"} — {day(raid.raidedAt)}</Title>
       <p className="text-sm text-neutral-300">{raid.value} DKP{raid.note ? ` • ${raid.note}` : ""}</p>
-      {isAdmin && (
+      {(canLoot || canDelete) && (
         <div className="flex flex-wrap items-center gap-3 text-sm">
-          <a href={`#raid/${raid.id}/add-item`} className="rounded bg-blue-600 px-3 py-1 font-semibold hover:bg-blue-700">
-            Add item
-          </a>
-          <button
-            type="button"
-            disabled={!deletable || deleting}
-            onClick={remove}
-            className="rounded bg-red-700 px-3 py-1 hover:bg-red-600 disabled:opacity-40"
-          >
-            Delete raid
-          </button>
-          {!deletable && <span className="text-neutral-400">Raids with loot or adjustments cannot be deleted.</span>}
+          {canLoot && (
+            <a href={`#raid/${raid.id}/add-item`} className="rounded bg-blue-600 px-3 py-1 font-semibold hover:bg-blue-700">
+              Add item
+            </a>
+          )}
+          {canDelete && (
+            <>
+              <button
+                type="button"
+                disabled={!deletable || deleting}
+                onClick={remove}
+                className="rounded bg-red-700 px-3 py-1 hover:bg-red-600 disabled:opacity-40"
+              >
+                Delete raid
+              </button>
+              {!deletable && <span className="text-neutral-400">Raids with loot or adjustments cannot be deleted.</span>}
+            </>
+          )}
           {deleteError && <span role="alert" className="text-red-300">{deleteError}</span>}
         </div>
       )}
@@ -244,7 +252,7 @@ export function RaidDetail({ id, isAdmin }: { id: string; isAdmin?: boolean }) {
         ))}
       </ul>
       <h3 className="text-xl">Items ({items.length})</h3>
-      <ItemTable items={items} onRemove={isAdmin ? removeItem : undefined} />
+      <ItemTable items={items} onRemove={canLoot ? removeItem : undefined} />
       {adjustments.length > 0 && (
         <>
           <h3 className="text-xl">Adjustments</h3>

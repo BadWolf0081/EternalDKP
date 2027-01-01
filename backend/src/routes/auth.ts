@@ -11,6 +11,7 @@
 import { NextFunction, Request, Response, Router } from "express";
 import crypto from "crypto";
 import config from "../config.js";
+import { accessFor, type Permission } from "../services/access.js";
 import discordService from "../services/discord.js";
 import profiles, { ProfileError } from "../services/profiles.js";
 import sessions, { SESSION_LIFETIME_MS, type UserData } from "../services/sessions.js";
@@ -172,10 +173,13 @@ router.get("/discord/callback", async (req: AuthRequest, res: Response) => {
  *   alts: ["AltName1", "AltName2"]
  * }
  */
-const isAdmin = async (userId: string) => {
-  const { serverId, adminRoleId } = config.get().discord;
-  return Boolean(serverId && adminRoleId) && discordService.hasAdminRole(serverId!, userId);
-};
+const isAdmin = async (userId: string) => (await accessFor(userId)).isAdmin;
+
+export const requirePermission = (permission: Permission) =>
+  async (req: AuthRequest, res: Response, next: NextFunction) => {
+    if ((await accessFor(req.userId!)).permissions.includes(permission)) next();
+    else res.status(403).json({ error: "You do not have permission to do that." });
+  };
 
 // Checked against Discord on every request, so removing the role takes effect immediately.
 export const requireAdmin = async (req: AuthRequest, res: Response, next: NextFunction) => {
@@ -189,7 +193,7 @@ const currentUser = async (req: AuthRequest) => {
     ...req.user,
     ...profile,
     profileComplete: profile.mainCharacter !== null,
-    isAdmin: await isAdmin(req.userId!),
+    ...(await accessFor(req.userId!)),
   };
 };
 
@@ -244,7 +248,8 @@ router.post("/profile", requireOrigin, requireAuth, async (req: AuthRequest, res
       }
     }
 
-    await profiles.save(req.userId!, mainCharacter, alts, req.user!.displayName);
+    // An admin is the verifier, so their own officer claims need no approval.
+    await profiles.save(req.userId!, mainCharacter, alts, req.user!.displayName, await isAdmin(req.userId!));
     res.json({ success: true, user: await currentUser(req) });
   } catch (error) {
     fail(res, error);
@@ -274,7 +279,7 @@ router.post("/main-change/withdraw", requireOrigin, requireAuth, async (req: Aut
   }
 });
 
-router.get("/admin/main-changes", requireAuth, requireAdmin, async (_req, res: Response) => {
+router.get("/admin/main-changes", requireAuth, requirePermission("characters"), async (_req, res: Response) => {
   try {
     res.set("Cache-Control", "no-store").json({ requests: await profiles.listPending() });
   } catch (error) {
@@ -282,7 +287,7 @@ router.get("/admin/main-changes", requireAuth, requireAdmin, async (_req, res: R
   }
 });
 
-router.post("/admin/main-changes/:id", requireOrigin, requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+router.post("/admin/main-changes/:id", requireOrigin, requireAuth, requirePermission("characters"), async (req: AuthRequest, res: Response) => {
   if (typeof req.body?.approve !== "boolean") {
     res.status(400).json({ error: "approve required (boolean)" });
     return;
@@ -295,7 +300,7 @@ router.post("/admin/main-changes/:id", requireOrigin, requireAuth, requireAdmin,
   }
 });
 
-router.get("/admin/members", requireAuth, requireAdmin, async (_req, res: Response) => {
+router.get("/admin/members", requireAuth, requirePermission("characters"), async (_req, res: Response) => {
   try {
     res.set("Cache-Control", "no-store").json({ members: await profiles.listLinked() });
   } catch (error) {
@@ -303,7 +308,7 @@ router.get("/admin/members", requireAuth, requireAdmin, async (_req, res: Respon
   }
 });
 
-router.post("/admin/unlink", requireOrigin, requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+router.post("/admin/unlink", requireOrigin, requireAuth, requirePermission("characters"), async (req: AuthRequest, res: Response) => {
   const { discordId, name } = req.body ?? {};
   if (typeof discordId !== "string" || !discordId || discordId.length > 32 ||
       typeof name !== "string" || !name || name.length > 64) {

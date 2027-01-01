@@ -218,6 +218,18 @@ model AltLinkRequest {
   requestedAt   DateTime  @default(now()) @db.DateTime(3)
   decidedBy     String?   @db.VarChar(32)
   decidedAt     DateTime? @db.DateTime(3)
+  rankClaim     Boolean   @default(false)
+  asMain        Boolean   @default(false)
+  otherAlts     String?   @db.Text
+}
+
+model RankRole {
+  level       String   @id @db.VarChar(8)
+  rankName    String   @db.VarChar(64)
+  roleId      String?  @db.VarChar(32)
+  permissions String   @db.Text
+  updatedBy   String   @db.VarChar(32)
+  updatedAt   DateTime @default(now()) @updatedAt @db.DateTime(3)
 }
 
 model RaidDeletion {
