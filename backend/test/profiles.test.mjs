@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-// Writes rows, so point TEST_DATABASE_URL only at a disposable database set up with db:setup.
+// Writes rows, so point TEST_DATABASE_URL only at a disposable database.
 const url = process.env.TEST_DATABASE_URL;
 
 test("shared-pool character links and main-change approval", { skip: !url && "TEST_DATABASE_URL not set" }, async (t) => {
   process.env.DATABASE_URL = url;
   const { default: profiles, ProfileError } = await import("../dist/services/profiles.js");
+  const { upgradeDatabase } = await import("../dist/services/schema.js");
   t.after(() => profiles.close());
+  const version = await upgradeDatabase();
+  assert.equal(await upgradeDatabase(), version);
   const run = Date.now().toString(36);
   const [user, other, main, alt, extra] = ["u", "o", "Main", "Alt", "Extra"].map((prefix) => prefix + run);
 

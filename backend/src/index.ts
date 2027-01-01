@@ -5,6 +5,7 @@ import config, { type ConfigManager } from "./config.js";
 import authRoutes from "./routes/auth.js";
 import standingsRoutes from "./routes/standings.js";
 import bot from "./services/bot.js";
+import { upgradeDatabase } from "./services/schema.js";
 
 // Inline types
 interface LootAward {
@@ -139,6 +140,13 @@ app.get("/config", (req: Request, res: Response) => {
     port: cfg.server.port,
   });
 });
+
+try {
+  await upgradeDatabase();
+} catch (error) {
+  console.error("❌ Database upgrade failed:", error instanceof Error ? error.message : error);
+  process.exit(1);
+}
 
 app.listen(PORT, async () => {
   config.logConfig();

@@ -21,6 +21,7 @@
 | D017 | Superseded | 2026-12-25 | Temporary single-guild snapshot access requires an explicit viewer allowlist and current Discord server membership. | Replaced by D018. | docs/IMPORTS.md |
 | D018 | Confirmed | 2027-01-01 | Current standings are public without login. Characters and their DKP exist without a registered user. | Owner request: ease of access, and members can see DKP before registering. | docs/IMPORTS.md |
 | D019 | Confirmed | 2027-01-01 | Mains and alts share one DKP pool. Changing which character is the main for DKP awarding requires approval from a holder of the configured Discord admin role. Admins may currently approve their own requests. | Owner rule. | docs/GUILD_RULES.md |
+| D020 | Confirmed | 2027-01-01 | The database schema is versioned: numbered SQL files are applied at backend startup and recorded in `SchemaVersion`. | Owner request; schema changes must not require re-imports. | docs/IMPORTS.md |
 
 **How to Add Decisions**:
 1. Assign ID: continue from last (e.g., D016)

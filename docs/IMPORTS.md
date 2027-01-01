@@ -67,22 +67,24 @@ deployment.
 These are displayed start values, not ledger entries. Posting them as
 `OPENING_BALANCE` ledger entries remains future work.
 
-## Deploying character links
+## Database versions and character links
 
-Character links and main-change approvals are stored in MariaDB. After pulling,
-from the repository root:
 
 ```bash
 npm install
 npm run build
-npm run -w backend db:setup
 ```
 
-Then restart the backend. `db:setup` runs
-`backend/prisma/profile-setup.sql`, which only creates missing tables. Back up
-the database first. Do not use `prisma db push` for these tables on an existing
-database. Admin approval requires `admin_role_id`, `server_id` and `bot_token`
-under `[discord]`.
+Then restart the backend. On startup it applies any new files in
+`backend/prisma/schema-versions/` and records each in the `SchemaVersion` table,
+so schema updates keep existing data and need no re-import. The backend stops if
+an upgrade fails. `npm run -w backend db:setup` runs the same upgrade without
+starting the site. Back up the database before upgrading.
+
+To change the schema, add the next numbered SQL file (safe to run twice, since
+MariaDB commits DDL immediately), update `backend/prisma/profile.prisma`, and
+never edit a released file. Do not use `prisma db push` on an existing database.
+
 
 ## Planned EverQuest file imports
 

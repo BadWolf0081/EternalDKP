@@ -36,6 +36,12 @@ model CharacterClaim {
   @@index([discordId])
 }
 
+model SchemaVersion {
+  version   Int      @id
+  name      String   @db.VarChar(128)
+  appliedAt DateTime @default(now()) @db.DateTime(3)
+}
+
 // Imported start values. Filled by the SQL file from `import:standings`.
 model StandingsCharacter {
   position     Int      @id
