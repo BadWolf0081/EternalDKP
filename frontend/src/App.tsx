@@ -233,8 +233,11 @@ export default function App() {
           </div>
           <div className="ml-auto">
             {!authLoading && (authUser ? (
-              <div className="flex items-center gap-3 text-sm">
-                <a href="#profile" className="hover:underline">{authUser.displayName}</a>
+              <div className="flex items-start gap-3 text-sm">
+                <div className="flex flex-col items-end gap-1">
+                  <span className="font-semibold">{authUser.displayName}</span>
+                  <a href="#profile" className="text-sky-400 hover:underline">Edit Profile</a>
+                </div>
                 <button type="button" onClick={handleLogout} className="rounded bg-slate-700 px-3 py-2 hover:bg-slate-600">
                   Logout
                 </button>

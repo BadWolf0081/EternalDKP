@@ -43,7 +43,7 @@ export function ProfilePage({ user, sharedDkp, onChange }: Props) {
   return (
     <section aria-labelledby="my-characters-title" className="max-w-2xl rounded bg-neutral-800 p-3">
       <h1 id="my-characters-title" className="mb-2 text-lg font-semibold">
-        My characters • {sharedDkp ? `${sharedDkp} shared DKP` : "main not in standings yet"}
+        Edit Profile • {sharedDkp ? `${sharedDkp} shared DKP` : "main not in standings yet"}
       </h1>
       {error && <p role="alert" className="mb-2 text-sm text-red-300">{error}</p>}
       <ul className="space-y-1 text-sm">
