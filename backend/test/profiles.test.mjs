@@ -125,6 +125,39 @@ test("shared-pool character links and main-change approval", { skip: !url && "TE
     assert.equal((await history.listEvents()).events.length, 2);
   });
 
+  await t.test("item previews are fetched once, as plain text, for exact known names only", async (s) => {
+    const { getItemDetail } = await import("../dist/services/items.js");
+    await db.itemDetail.deleteMany();
+    const page = (name) => `<div class="eqitem eqitemlive"><span class="iname">${name}</span><br>
+STR: +7<span class="herosta">+3</span>  DEX: +5<br><a href="/x">Stun &amp; Snap</a><img src=x onerror=alert(1)><br></div>
+<a href="https://everquest.allakhazam.com/db/item/42">source</a>`;
+    let reply = () => new Response(page("100% Quill"));
+    const remote = s.mock.method(globalThis, "fetch", async () => reply());
+
+    assert.equal(await getItemDetail("Not in our history"), null);
+    assert.equal(remote.mock.callCount(), 0);
+
+    reply = () => new Response("", { status: 500 });
+    await assert.rejects(getItemDetail("100% Quill"), /500/);
+    reply = () => new Response(page("100% Quill"));
+    const [first, second] = await Promise.all([getItemDetail("100% Quill"), getItemDetail("100% quill")]);
+    assert.deepEqual(first.item, {
+      name: "100% Quill",
+      lines: [[{ text: "STR: +7" }, { text: "+3", hero: true }, { text: "  DEX: +5" }], [{ text: "Stun & Snap" }]],
+      url: "https://everquest.allakhazam.com/db/item/42",
+    });
+    assert.deepEqual(second, first);
+    assert.deepEqual(await getItemDetail("100% Quill"), first);
+    assert.equal(remote.mock.callCount(), 2);
+
+    // A partial match is not this item, and the miss is remembered.
+    await db.itemDetail.deleteMany();
+    reply = () => new Response(page("Minor 100% Quill"));
+    assert.deepEqual(await getItemDetail("100% Quill"), { item: null });
+    assert.deepEqual(await getItemDetail("100% Quill"), { item: null });
+    assert.equal(remote.mock.callCount(), 3);
+  });
+
   await t.test("raid uploads pay each pool's main once and hold unapproved characters", async () => {
     const raids = await import("../dist/services/raids.js");
     const history = await import("../dist/services/history.js");

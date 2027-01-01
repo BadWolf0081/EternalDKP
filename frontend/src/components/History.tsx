@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { send } from "../api";
+import { ItemName } from "./ItemName";
 import { characterHref } from "./MemberSnapshot";
 
 interface Raid {
@@ -117,7 +118,7 @@ const ItemTable = ({ items }: { items: Item[] }) => (
     caption="Items"
     headers={["Date", "Item", "Buyer", "DKP", "Raid"]}
     rows={items.map((item) => [
-      day(item.awardedAt), item.name, characterLink(item.buyer), item.value,
+      day(item.awardedAt), <ItemName name={item.name} />, characterLink(item.buyer), item.value,
       item.raidId ? raidLink(item.raidId, "View raid") : "—",
     ])}
   />

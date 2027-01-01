@@ -26,6 +26,7 @@
 | D022 | Confirmed | 2027-01-01 | Admins post raids by uploading a raid dump. A pool earns a raid's DKP once, paid to its main, including when only an alt attended. | Owner rule; alts never receive DKP themselves. | docs/IMPORTS.md |
 | D023 | Confirmed | 2027-01-01 | An unknown name in a dump is added with 0 DKP and needs admin approval before it receives DKP. Adding an alt that has its own history also needs admin approval. | Owner rule; prevents new alts earning DKP. | docs/IMPORTS.md |
 | D024 | Confirmed | 2027-01-01 | Admins may delete a raid, which removes its attendance and DKP, unless it has loot or adjustments. A copy of the deleted raid is kept. | Owner rule. | docs/IMPORTS.md |
+| D025 | Confirmed | 2027-01-01 | Item names preview stats looked up on Allakhazam by exact name, cached in MariaDB, shown as text with a source link. No item icons. Misses are retried after 7 days. | The EQdkp export holds no item stats or images. Allakhazam's terms of use have not been reviewed. | backend/src/services/items.ts |
 
 **How to Add Decisions**:
 1. Assign ID: continue from last (e.g., D016)

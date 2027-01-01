@@ -1,5 +1,6 @@
 import { Router, type Response } from "express";
 import { getCharacterHistory, getRaid, listEvents, listItems, listRaids } from "../services/history.js";
+import { getItemDetail } from "../services/items.js";
 
 const router = Router();
 
@@ -37,6 +38,12 @@ router.get("/items", (req, res) => {
   const search = req.query.q ?? "";
   if (page === null || typeof search !== "string" || search.length > 64) return badRequest(res);
   return send(res, () => listItems(page, search.trim()));
+});
+
+router.get("/item", (req, res) => {
+  const name = req.query.name;
+  if (typeof name !== "string" || !name || name.length > 255) return badRequest(res);
+  return send(res, () => getItemDetail(name));
 });
 
 router.get("/events", (_req, res) => send(res, listEvents));

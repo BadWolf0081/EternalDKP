@@ -132,6 +132,12 @@ model RaidAttendee {
   @@index([characterId])
 }
 
+model ItemDetail {
+  name      String   @id @db.VarChar(255)
+  detail    String?  @db.LongText
+  fetchedAt DateTime @default(now()) @db.DateTime(3)
+}
+
 model LootItem {
   id          Int     @id @default(autoincrement())
   name        String  @db.VarChar(255)
