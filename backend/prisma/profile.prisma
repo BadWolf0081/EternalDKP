@@ -88,6 +88,70 @@ model StandingsCharacter {
   importedAt   DateTime @db.DateTime(3)
 }
 
+// Raid history. Dates are Unix seconds; poolId is the main character's id.
+model RosterCharacter {
+  id        Int     @id @default(autoincrement())
+  name      String  @db.VarChar(64)
+  className String? @db.VarChar(32)
+  guildRank String? @db.VarChar(64)
+  poolId    Int
+  active    Boolean @default(true)
+
+  @@index([name])
+  @@index([poolId])
+}
+
+model RaidEvent {
+  id           Int     @id @default(autoincrement())
+  name         String  @db.VarChar(255)
+  value        Decimal @db.Decimal(18, 4)
+  noAttendance Boolean @default(false)
+}
+
+model Raid {
+  id       Int     @id @default(autoincrement())
+  eventId  Int
+  raidedAt Int
+  note     String? @db.Text
+  value    Decimal @db.Decimal(18, 4)
+
+  @@index([raidedAt])
+  @@index([eventId])
+}
+
+model RaidAttendee {
+  raidId      Int
+  characterId Int
+
+  @@id([raidId, characterId])
+  @@index([characterId])
+}
+
+model LootItem {
+  id          Int     @id @default(autoincrement())
+  name        String  @db.VarChar(255)
+  characterId Int
+  raidId      Int?
+  value       Decimal @db.Decimal(18, 4)
+  awardedAt   Int
+
+  @@index([characterId])
+  @@index([raidId])
+  @@index([awardedAt])
+}
+
+model DkpAdjustment {
+  id          Int     @id @default(autoincrement())
+  characterId Int
+  raidId      Int?
+  value       Decimal @db.Decimal(18, 4)
+  reason      String? @db.Text
+  adjustedAt  Int
+
+  @@index([characterId])
+  @@index([raidId])
+}
+
 model MainChangeRequest {
   id          String    @id @default(uuid()) @db.Char(36)
   discordId   String    @db.VarChar(32)

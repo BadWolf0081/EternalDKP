@@ -1,5 +1,7 @@
 # EternalDKP - Working Demo
 
+> **Outdated:** the mock `/api/loots` and `/api/balances` endpoints were removed. See README.md.
+
 A simple, working demonstration of the EternalDKP loot tracking system.
 
 **What's included:**

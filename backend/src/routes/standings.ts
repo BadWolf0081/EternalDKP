@@ -1,6 +1,7 @@
 import path from "node:path";
 import { Router } from "express";
 import config from "../config.js";
+import { readHistoryStandings } from "../services/history.js";
 import { readStandingsSnapshot } from "../services/standings.js";
 import { readStandingsTable } from "../services/standingsDb.js";
 
@@ -12,10 +13,11 @@ router.get("/", async (_req, res) => {
   const { snapshotPath } = config.get().standings;
   try {
     // The database wins; the snapshot file covers installs that have not loaded the SQL.
-    const stored = await readStandingsTable().catch((error) => {
+    const unreadable = (error: unknown) => {
       console.error("Standings table could not be read:", error instanceof Error ? error.message : error);
       return null;
-    });
+    };
+    const stored = await readHistoryStandings().catch(unreadable) ?? await readStandingsTable().catch(unreadable);
     if (stored) {
       res.json(stored);
       return;

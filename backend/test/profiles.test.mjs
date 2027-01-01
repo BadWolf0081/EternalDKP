@@ -74,4 +74,49 @@ test("shared-pool character links and main-change approval", { skip: !url && "TE
   await profiles.save(user, extra, []);
   assert.equal((await profiles.get(user)).mainCharacter, extra);
 
+  await t.test("derives pooled DKP and attendance from imported history", async () => {
+    const { historySql } = await import("../dist/services/historySql.js");
+    const history = await import("../dist/services/history.js");
+    const now = 1_800_000_000;
+    const ago = (days) => String(now - days * 86_400);
+    const member = (id, name, main) => ({
+      member_id: id, member_name: name, member_main_id: main, member_status: "1", member_rank_id: "0", profiledata: "",
+    });
+    const raid = (id, event, days, value) =>
+      ({ raid_id: id, event_id: event, raid_date: ago(days), raid_note: "It's\\here", raid_value: value });
+    const { sql } = await historySql({
+      members: [member("1", "Aaa", "1"), member("2", "Bbb", "1"), member("3", "Ccc", "3")],
+      member_ranks: [],
+      events: [{ event_id: "5", event_name: "Raid", event_value: "1" }, { event_id: "6", event_name: "Bonus", event_value: "1" }],
+      multidkp2event: [{ multidkp2event_event_id: "6", multidkp2event_no_attendance: "1" }],
+      raids: [raid("10", "5", 10, "0.1"), raid("11", "5", 40, "0.2"), raid("12", "6", 5, "1")],
+      raid_attendees: [["10", "1"], ["10", "2"], ["11", "3"], ["12", "2"]]
+        .map(([raid_id, member_id]) => ({ raid_id, member_id })),
+      items: [{ item_id: "1", item_name: "100% Quill", member_id: "2", raid_id: "10", item_value: "0.05", item_date: ago(10) }],
+      adjustments: [{
+        adjustment_id: "1", member_id: "1", raid_id: "0", adjustment_value: "-1", adjustment_reason: "fix", adjustment_date: ago(1),
+      }],
+    });
+    // The pool may use a different connection per statement, so leave out the transaction wrapper.
+    for (const statement of sql.replace(/^\s*--.*$/gm, "").split(/;\s*$/m)) {
+      if (statement.trim() && !/^\s*(SET|START|COMMIT)/.test(statement)) await db.$executeRawUnsafe(statement);
+    }
+
+    const { members } = await history.readHistoryStandings(now);
+    assert.deepEqual(members.map((m) => [m.name, m.dkp, m.attendance, m.alts]), [
+      ["Ccc", "0.20", "0% (0/1)", undefined],
+      ["Aaa", "0.15", "100% (1/1)", ["Bbb"]],
+    ]);
+    const character = await history.getCharacterHistory("bbb", 1, now);
+    assert.deepEqual(character.totals, { earned: "1.20", spent: "0.05", adjusted: "-1.00" });
+    assert.deepEqual(character.attendance.map((a) => a.value), ["100% (1/1)", "50% (1/2)", "50% (1/2)", "100% (1/1)"]);
+    assert.equal(character.raidTotal, 2);
+    assert.equal((await history.listItems(1, "0% Q")).total, 1);
+    assert.equal((await history.listItems(1, "_")).total, 0);
+    assert.equal((await history.listRaids(1, 5)).total, 2);
+    const detail = await history.getRaid(10);
+    assert.equal(detail.raid.note, "It's\\here");
+    assert.equal(detail.attendees.length, 2);
+    assert.equal((await history.listEvents()).events.length, 2);
+  });
 });

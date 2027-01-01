@@ -7,6 +7,7 @@ import {
   type SnapshotSortDirection,
   type SnapshotSortField,
 } from "../memberSnapshot";
+import { CharacterHistory } from "./History";
 
 export const characterHref = (name: string) => `#character/${encodeURIComponent(name)}`;
 
@@ -94,6 +95,7 @@ export function MemberSnapshot({ members, updatedAt, selectedName }: Props) {
         ) : (
           <p className="mt-4 text-neutral-300">No character by this name is in the standings.</p>
         )}
+        {member && <CharacterHistory key={member.name} name={member.name} />}
       </section>
     );
   }

@@ -1,5 +1,7 @@
 # ✅ EternalDKP - Working Demo Complete
 
+> **Outdated:** the mock `/api/loots` and `/api/balances` endpoints were removed. See README.md.
+
 ## Status: **LIVE AND WORKING** 🚀
 
 ### What You Have Right Now

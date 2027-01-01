@@ -20,7 +20,7 @@
 
 ### Demo Application
 - [x] Loot tracking table in React frontend
-- [x] Mock API endpoints working (`/api/loots`, `/api/balances`)
+- [x] Mock API endpoints removed; public data comes from `/api/standings`
 - [x] Health check endpoint (`/health`)
 - [x] Config debug endpoint (`/config` in development only)
 - [x] Express backend running on port 5000

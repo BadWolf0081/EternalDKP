@@ -144,13 +144,11 @@ If you see:
 curl http://localhost:5000/health
 
 # API endpoints
-curl http://localhost:5000/api/loots
-curl http://localhost:5000/api/balances
+curl http://localhost:5000/api/standings
 ```
 
 - [ ] `/health` returns `{"status":"ok",...}`
-- [ ] `/api/loots` returns mock loot data
-- [ ] `/api/balances` returns mock balance data
+- [ ] `/api/standings` returns the guild standings
 
 ---
 

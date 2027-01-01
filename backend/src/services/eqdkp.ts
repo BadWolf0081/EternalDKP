@@ -2,7 +2,7 @@
 // Only character, raid, item and adjustment tables are read; account data is ignored.
 
 const TABLES = [
-  "members", "member_ranks", "raids", "raid_attendees", "items", "adjustments", "multidkp2event",
+  "members", "member_ranks", "raids", "raid_attendees", "items", "adjustments", "multidkp2event", "events",
 ] as const;
 type Table = (typeof TABLES)[number];
 type Row = Record<string, string>;
@@ -13,7 +13,7 @@ const CLASSES: Record<string, string> = {
   15: "Cleric", 16: "Druid",
 };
 
-const INSERT = /^INSERT INTO `?\w*?_(members|member_ranks|raids|raid_attendees|items|adjustments|multidkp2event)`? \(([^)]*)\) VALUES /;
+const INSERT = /^INSERT INTO `?\w*?_(members|member_ranks|raids|raid_attendees|items|adjustments|multidkp2event|events)`? \(([^)]*)\) VALUES /;
 const VALUE = /\s*(?:'((?:[^'\\]|\\[\s\S]|'')*)'|([^,')]+))\s*([,)])/y;
 
 function parseValues(sql: string, start: number): string[] | null {
@@ -29,7 +29,9 @@ function parseValues(sql: string, start: number): string[] | null {
   }
 }
 
-async function readTables(lines: AsyncIterable<string> | Iterable<string>) {
+export type EqdkpTables = Record<Table, Row[]>;
+
+export async function readEqdkpTables(lines: AsyncIterable<string> | Iterable<string>): Promise<EqdkpTables> {
   const tables = Object.fromEntries(TABLES.map((name) => [name, [] as Row[]])) as Record<Table, Row[]>;
   let statement = "";
   for await (const line of lines) {
@@ -43,11 +45,12 @@ async function readTables(lines: AsyncIterable<string> | Iterable<string>) {
     tables[head[1] as Table].push(Object.fromEntries(columns.map((column, i) => [column, values[i]])));
     statement = "";
   }
+  if (!tables.members.length) throw new Error("No EQdkp Plus characters found in this file.");
   return tables;
 }
 
 // DKP is summed in ten-thousandths so no floating-point error accumulates.
-function units(value: string): bigint {
+export function units(value: string): bigint {
   const match = /^(-?)(\d+)(?:\.(\d*))?$/.exec(value);
   if (!match) throw new Error("Unexpected DKP amount in backup.");
   const fraction = (match[3] ?? "").padEnd(5, "0");
@@ -55,7 +58,7 @@ function units(value: string): bigint {
   return match[1] ? -amount : amount;
 }
 
-function formatUnits(amount: bigint): string {
+export function formatUnits(amount: bigint): string {
   const digits = (amount < 0n ? -amount : amount).toString().padStart(5, "0");
   const fraction = digits.slice(-4).replace(/0+$/, "").padEnd(2, "0");
   return `${amount < 0n ? "-" : ""}${digits.slice(0, -4)}.${fraction}`;
@@ -63,7 +66,7 @@ function formatUnits(amount: bigint): string {
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 
-const clean = (value: string) => value
+export const clean = (value: string) => value
   .replace(/&(#\d+|amp|lt|gt|quot|apos);/g, (_, code: string) =>
     code.startsWith("#") ? String.fromCodePoint(Number(code.slice(1))) : ENTITIES[code])
   .replace(/\s+/g, " ")
@@ -75,21 +78,35 @@ interface Options {
   timeZone?: string;
 }
 
-export async function convertEqdkpBackup(
-  lines: AsyncIterable<string> | Iterable<string>,
-  { now, timeZone = "America/New_York" }: Options = {},
-): Promise<string> {
-  const tables = await readTables(lines);
-  if (!tables.members.length) throw new Error("No EQdkp Plus characters found in this file.");
-
+/** Formats Unix seconds as MM.DD.YY, the way the old site showed dates. */
+export function dateFormatter(timeZone = "America/New_York") {
   const format = new Intl.DateTimeFormat("en-US", { timeZone, month: "2-digit", day: "2-digit", year: "2-digit" });
-  const date = (seconds: number) => format.format(seconds * 1000).replace(/\//g, ".");
+  return (seconds: number) => format.format(seconds * 1000).replace(/\//g, ".");
+}
 
+/** Resolves members to the main whose DKP pool they share. */
+export function memberIndex(tables: EqdkpTables) {
   const byId = new Map(tables.members.map((member) => [member.member_id, member]));
   const mainOf = (id: string) => {
     const main = byId.get(id)?.member_main_id;
     return main && byId.has(main) ? main : id;
   };
+  const ranks = new Map(tables.member_ranks.map((rank) => [rank.rank_id, clean(rank.rank_name)]));
+  const classOf = (member: Record<string, string>) =>
+    CLASSES[/"class":"?(\d+)/.exec(member.profiledata)?.[1] ?? ""] ?? "Unknown";
+  return { byId, mainOf, ranks, classOf };
+}
+
+export async function convertEqdkpBackup(
+  lines: AsyncIterable<string> | Iterable<string>,
+  options: Options = {},
+): Promise<string> {
+  return snapshotFromTables(await readEqdkpTables(lines), options);
+}
+
+export function snapshotFromTables(tables: EqdkpTables, { now, timeZone }: Options = {}): string {
+  const date = dateFormatter(timeZone);
+  const { byId, mainOf, ranks, classOf } = memberIndex(tables);
 
   const pools = new Map<string, {
     dkp: bigint; active: boolean; alts: string[]; raids: Set<string>;
@@ -140,11 +157,9 @@ export async function convertEqdkpBackup(
     if (pool) pool.dkp += units(adjustment.adjustment_value);
   }
 
-  const ranks = new Map(tables.member_ranks.map((rank) => [rank.rank_id, clean(rank.rank_name)]));
   const rows = [...pools].sort(([, a], [, b]) => (a.dkp < b.dkp ? 1 : a.dkp > b.dkp ? -1 : 0));
   return rows.map(([id, pool], index) => {
     const member = byId.get(id)!;
-    const classId = /"class":"?(\d+)/.exec(member.profiledata)?.[1] ?? "";
     const attendance = recent.size
       ? `${Math.round((pool.raids.size / recent.size) * 100)}% (${pool.raids.size}/${recent.size})`
       : "N/A";
@@ -154,7 +169,7 @@ export async function convertEqdkpBackup(
       formatUnits(pool.dkp),
       attendance,
       ranks.get(member.member_rank_id),
-      CLASSES[classId] ?? "Unknown",
+      classOf(member),
       pool.lastRaid ? date(pool.lastRaid) : "",
       pool.lastItem,
       pool.lastItemDate ? date(pool.lastItemDate) : "",

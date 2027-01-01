@@ -27,6 +27,7 @@ const { default: sessions } = await import("../dist/services/sessions.js");
 
 // Never read whatever database config.ini points at.
 db.standingsCharacter.findMany = async () => [];
+db.rosterCharacter.findMany = async () => [];
 const active = new Map();
 sessions.login = async (user) => { active.set("test-session", user); return "test-session"; };
 sessions.find = async (token) => active.get(token) ?? null;

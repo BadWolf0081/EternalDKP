@@ -67,6 +67,27 @@ deployment.
 These are displayed start values, not ledger entries. Posting them as
 `OPENING_BALANCE` ledger entries remains future work.
 
+## Full raid history
+
+Importing a `.sql` backup also writes `data/history.sql` (characters, events,
+raids, attendance, loot and adjustments). Load it the same way:
+
+```sh
+mariadb -u <user> -p <database> < data/history.sql
+```
+
+It creates the history tables if needed and **replaces** their contents. Once
+loaded, standings are calculated from this history on each request (the
+`StandingsCharacter` values and snapshot file are then ignored), with
+attendance counted back from today: 30, 60 and 90 days, and since a
+character's first raid. Events that EQdkp excludes from attendance are not
+counted. The Raids, Items, Events and character pages are public, like the
+standings. Where the backup lists an attendee twice on one raid, EQdkp pays it
+twice; the extra amount is imported as a labelled adjustment.
+
+New raids, loot and adjustments cannot yet be entered on this site, so to pick
+up changes made on the old site, import a newer backup.
+
 ## Database versions and character links
 
 Character links, logins and imported standings are stored in MariaDB. After

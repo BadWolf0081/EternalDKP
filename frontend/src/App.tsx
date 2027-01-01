@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import "./index.css";
 import { ProfileCreation } from "./components/ProfileCreation";
 import { MemberSnapshot } from "./components/MemberSnapshot";
+import { EventList, ItemList, RaidDetail, RaidList } from "./components/History";
 import { AccountPanel, type AccountUser } from "./components/AccountPanel";
 import { hasCharacter, type SnapshotMember } from "./memberSnapshot";
 
@@ -33,7 +34,17 @@ function selectedCharacter(): string | null {
   }
 }
 
+function historyPage(hash: string) {
+  const [, page, id] = /^#(raids|raid|items|events)(?:\/(\d+))?$/.exec(hash) ?? [];
+  if (page === "raids") return <RaidList key={id ?? "all"} eventId={id} />;
+  if (page === "raid" && id) return <RaidDetail id={id} />;
+  if (page === "items") return <ItemList />;
+  if (page === "events") return <EventList />;
+  return null;
+}
+
 export default function App() {
+  const [hash, setHash] = useState(window.location.hash);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [standings, setStandings] = useState<Standings | null>(null);
@@ -55,7 +66,10 @@ export default function App() {
   };
 
   useEffect(() => {
-    const onHashChange = () => setSelectedName(selectedCharacter());
+    const onHashChange = () => {
+      setSelectedName(selectedCharacter());
+      setHash(window.location.hash);
+    };
     window.addEventListener("hashchange", onHashChange);
 
     const loadStandings = async () => {
@@ -126,8 +140,10 @@ export default function App() {
           <p className="font-serif text-3xl font-bold italic">Echoes in Eternity</p>
           <p className="text-sm text-neutral-400">Povar</p>
         </div>
-        <nav aria-label="Main" className="bg-neutral-700 px-6 py-2 text-sm">
-          <a href="#" className="hover:underline">Standings</a>
+        <nav aria-label="Main" className="flex gap-5 bg-neutral-700 px-6 py-2 text-sm">
+          {[["#", "Standings"], ["#raids", "Raids"], ["#items", "Items"], ["#events", "Events"]].map(([href, label]) => (
+            <a key={href} href={href} className="hover:underline">{label}</a>
+          ))}
         </nav>
       </header>
 
@@ -155,13 +171,13 @@ export default function App() {
         {authUser && <AccountPanel user={authUser} sharedDkp={poolRow?.dkp} onChange={loadUser} />}
         {accountError && <p role="alert" className="text-sm text-red-300">{accountError}</p>}
 
-        {standingsError ? (
+        {historyPage(hash) ?? (standingsError ? (
           <p role="alert" className="text-red-200">{standingsError}</p>
         ) : standings ? (
           <MemberSnapshot members={standings.members} updatedAt={standings.updatedAt} selectedName={selectedName} />
         ) : (
           <p>Loading standings...</p>
-        )}
+        ))}
       </main>
     </div>
   );

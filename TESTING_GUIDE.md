@@ -231,11 +231,8 @@ Should see the login page.
 ### ✅ API Endpoints
 
 ```bash
-# Get mock loot data
-curl http://localhost:5000/api/loots
-
-# Get mock balances
-curl http://localhost:5000/api/balances
+# Public standings
+curl http://localhost:5000/api/standings
 ```
 
 ### ✅ Discord OAuth Flow
