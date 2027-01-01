@@ -133,9 +133,16 @@ model RaidAttendee {
 }
 
 model ItemDetail {
-  name      String   @id @db.VarChar(255)
-  detail    String?  @db.LongText
-  fetchedAt DateTime @default(now()) @db.DateTime(3)
+  name          String    @id @db.VarChar(255)
+  detail        String?   @db.LongText
+  fetchedAt     DateTime  @default(now()) @db.DateTime(3)
+  iconId        Int?
+  iconCheckedAt DateTime? @db.DateTime(3)
+}
+
+model ItemIcon {
+  id    Int   @id
+  image Bytes @db.MediumBlob
 }
 
 model LootItem {

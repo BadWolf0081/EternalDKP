@@ -70,3 +70,66 @@ export function getItemDetail(name: string) {
   }
   return lookup;
 }
+
+const MAX_ICON_BYTES = 100_000;
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+async function get(path: string) {
+  const response = await fetch(`${SOURCE}${path}`, { signal: AbortSignal.timeout(15_000) });
+  if (!response.ok) throw new Error(`Allakhazam returned ${response.status}`);
+  return response;
+}
+
+// A page of items asks for many icons at once; only two are fetched from Allakhazam at a time.
+const slots: Promise<unknown>[] = [Promise.resolve(), Promise.resolve()];
+let turn = 0;
+function queued<T>(work: () => Promise<T>): Promise<T> {
+  const slot = turn++ % slots.length;
+  const result = slots[slot].then(work, work);
+  slots[slot] = result.catch(() => undefined);
+  return result;
+}
+
+async function loadIcon(name: string): Promise<Buffer | null> {
+  const detail = await getItemDetail(name);
+  const itemId = /\/db\/item\/(\d+)$/.exec(detail?.item?.url ?? "")?.[1];
+  if (!itemId) return null;
+  const row = await db.itemDetail.findUnique({ where: { name } });
+  if (!row) return null;
+  if (row.iconId !== null) {
+    const stored = await db.itemIcon.findUnique({ where: { id: row.iconId } });
+    if (stored) return Buffer.from(stored.image);
+  } else if (row.iconCheckedAt && Date.now() - row.iconCheckedAt.getTime() < RETRY_MISSING_MS) {
+    return null;
+  }
+
+  return queued(async () => {
+    // The item's own icon is the first one on its page; the hover preview does not include it.
+    const number = /\/pgfx\/item_(\d{1,7})\.png/.exec(await (await get(`/db/item/${itemId}`)).text())?.[1];
+    let image: Buffer | null = null;
+    if (number) {
+      const id = Number(number);
+      const stored = await db.itemIcon.findUnique({ where: { id } });
+      image = stored ? Buffer.from(stored.image) : Buffer.from(await (await get(`/pgfx/item_${id}.png`)).arrayBuffer());
+      if (image.length > MAX_ICON_BYTES || !image.subarray(0, 8).equals(PNG)) throw new Error("Unexpected icon file.");
+      if (!stored) await db.itemIcon.createMany({ data: { id, image: new Uint8Array(image) }, skipDuplicates: true });
+    }
+    await db.itemDetail.update({
+      where: { name: row.name }, data: { iconId: number ? Number(number) : null, iconCheckedAt: new Date() },
+    });
+    return image;
+  });
+}
+
+const pendingIcons = new Map<string, Promise<Buffer | null>>();
+
+/** The item's icon as PNG bytes, or null when there is none. */
+export function getItemIcon(name: string) {
+  const key = name.toLowerCase();
+  let lookup = pendingIcons.get(key);
+  if (!lookup) {
+    lookup = loadIcon(name).finally(() => pendingIcons.delete(key));
+    pendingIcons.set(key, lookup);
+  }
+  return lookup;
+}

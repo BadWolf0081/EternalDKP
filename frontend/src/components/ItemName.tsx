@@ -32,6 +32,7 @@ function place(anchor: DOMRect): React.CSSProperties {
 /** An item name that previews the item's stats on hover, keyboard focus or tap. */
 export function ItemName({ name }: { name: string }) {
   const [style, setStyle] = useState<React.CSSProperties | null>(null);
+  const [missingIcon, setMissingIcon] = useState<string | null>(null);
   const [detail, setDetail] = useState<Detail | null | "loading" | "error">("loading");
   const wrapper = useRef<HTMLSpanElement>(null);
   const timer = useRef<number>();
@@ -82,6 +83,15 @@ export function ItemName({ name }: { name: string }) {
         onClick={() => open()}
         onFocus={(event) => event.currentTarget.matches(":focus-visible") && open()}
       >
+        {missingIcon !== name && (
+          <img
+            src={`/api/history/item/icon?name=${encodeURIComponent(name)}`}
+            alt=""
+            loading="lazy"
+            onError={() => setMissingIcon(name)}
+            className="mr-1.5 inline-block h-6 w-6 align-middle"
+          />
+        )}
         {name}
       </button>
       {style && (

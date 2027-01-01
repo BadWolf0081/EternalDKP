@@ -1,6 +1,5 @@
 import { Router, type Response } from "express";
 import { getCharacterHistory, getRaid, listEvents, listItems, listRaids } from "../services/history.js";
-import { getItemDetail } from "../services/items.js";
 import { getItemDetail, getItemIcon } from "../services/items.js";
 import { requireAuth } from "./auth.js";
 
@@ -46,6 +45,23 @@ router.get("/item", (req, res) => {
   const name = req.query.name;
   if (typeof name !== "string" || !name || name.length > 255) return badRequest(res);
   return send(res, () => getItemDetail(name));
+});
+
+router.get("/item/icon", async (req, res) => {
+  const name = req.query.name;
+  if (typeof name !== "string" || !name || name.length > 255) return badRequest(res);
+  try {
+    const icon = await getItemIcon(name);
+    if (!icon) {
+      res.set("Cache-Control", "private, max-age=3600").sendStatus(404);
+      return;
+    }
+    res.set({ "Cache-Control": "private, max-age=2592000", "X-Content-Type-Options": "nosniff" })
+      .type("image/png").send(icon);
+  } catch (error) {
+    console.error("Item icon failed:", error instanceof Error ? error.message : error);
+    res.sendStatus(503);
+  }
 });
 
 router.get("/events", (_req, res) => send(res, listEvents));
