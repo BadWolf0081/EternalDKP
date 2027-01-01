@@ -383,5 +383,15 @@ STR: +7<span class="herosta">+3</span>  DEX: +5<br><a href="/x">Stun &amp; Snap<
       { level: "junior", rankName: "Junior Officer", roleId: "5", permissions: ["loot"] },
     ], "admin");
     assert.deepEqual(await accessFor("x"), { isAdmin: false, permissions: ["loot"] });
+
+    const { getGear, readSlots, saveGear } = await import("../dist/services/gear.js");
+    assert.equal(readSlots([{ slot: "Bank1", name: "X", augments: [] }]), null);
+    const worn = readSlots([{ slot: "Head", name: "Cap " + run, augments: ["Gem " + run] }]);
+    await assert.rejects(saveGear("Grunt", "stranger", worn), /your own characters/);
+    await saveGear("Grunt", claimant, worn);
+    const gear = await getGear("grunt", claimant);
+    assert.deepEqual(gear.slots, worn);
+    assert.equal(gear.canUpload, true);
+    assert.equal((await getGear("Grunt", "stranger")).canUpload, false);
   });
 });

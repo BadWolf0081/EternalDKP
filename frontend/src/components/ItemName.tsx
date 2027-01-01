@@ -29,8 +29,11 @@ function place(anchor: DOMRect): React.CSSProperties {
     : { left, width, bottom: window.innerHeight - anchor.top + 4, maxHeight: anchor.top - 12 };
 }
 
-/** An item name that previews the item's stats on hover, keyboard focus or tap. */
-export function ItemName({ name }: { name: string }) {
+/**
+ * An item name that previews the item's stats on hover, keyboard focus or tap.
+ * `iconOnly` fills an equipment slot; `augments` are listed in its preview.
+ */
+export function ItemName({ name, iconOnly, augments }: { name: string; iconOnly?: boolean; augments?: string[] }) {
   const [style, setStyle] = useState<React.CSSProperties | null>(null);
   const [missingIcon, setMissingIcon] = useState<string | null>(null);
   const [detail, setDetail] = useState<Detail | null | "loading" | "error">("loading");
@@ -79,7 +82,10 @@ export function ItemName({ name }: { name: string }) {
       <button
         type="button"
         aria-expanded={style !== null}
-        className="text-left text-purple-300 hover:underline"
+        aria-label={iconOnly ? name : undefined}
+        className={iconOnly
+          ? "flex h-12 w-12 items-center justify-center overflow-hidden text-[10px] leading-tight text-purple-300 sm:h-14 sm:w-14"
+          : "text-left text-purple-300 hover:underline"}
         onClick={() => open()}
         onFocus={(event) => event.currentTarget.matches(":focus-visible") && open()}
       >
@@ -89,10 +95,10 @@ export function ItemName({ name }: { name: string }) {
             alt=""
             loading="lazy"
             onError={() => setMissingIcon(name)}
-            className="mr-1.5 inline-block h-6 w-6 align-middle"
+            className={iconOnly ? "h-10 w-10 sm:h-12 sm:w-12" : "mr-1.5 inline-block h-6 w-6 align-middle"}
           />
         )}
-        {name}
+        {(!iconOnly || missingIcon === name) && name}
       </button>
       {style && (
         <span
@@ -103,6 +109,7 @@ export function ItemName({ name }: { name: string }) {
           className="fixed z-50 block overflow-y-auto whitespace-normal rounded border border-neutral-400 bg-neutral-800 p-2 text-left text-xs font-normal text-neutral-100 shadow-xl"
         >
           <span className="block text-lg">{typeof detail === "object" && detail ? detail.name : name}</span>
+          {augments?.map((augment, index) => <span key={index} className="block text-sky-300">Augment: {augment}</span>)}
           {detail === "loading" && <span className="block">Loading...</span>}
           {detail === "error" && <span className="block text-red-200">Item details are unavailable right now.</span>}
           {detail === null && <span className="block text-neutral-400">No details found for this item.</span>}

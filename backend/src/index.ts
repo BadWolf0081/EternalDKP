@@ -6,6 +6,7 @@ import authRoutes from "./routes/auth.js";
 import standingsRoutes from "./routes/standings.js";
 import historyRoutes from "./routes/history.js";
 import siteRoutes from "./routes/site.js";
+import gearRoutes from "./routes/gear.js";
 import adminRoutes from "./routes/admin.js";
 import bot from "./services/bot.js";
 import { scheduleDecay } from "./services/decay.js";
@@ -28,6 +29,7 @@ app.use("/auth/admin", adminRoutes);
 app.use("/api/standings", standingsRoutes);
 app.use("/api/history", historyRoutes);
 app.use("/api/site", siteRoutes);
+app.use("/api/gear", gearRoutes);
 
 // Health check
 app.get("/health", (req: Request, res: Response) => {

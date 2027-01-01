@@ -7,6 +7,7 @@ import { ItemList, RaidDetail, RaidList } from "./components/History";
 import { Permissions } from "./components/Permissions";
 import { LootImport } from "./components/LootImport";
 import { ProfilePage } from "./components/ProfilePage";
+import { GearPage } from "./components/GearPage";
 import { AdminPage } from "./components/AdminPage";
 import { RaidUpload } from "./components/RaidUpload";
 import { AdjustDkp } from "./components/AdjustDkp";
@@ -160,7 +161,21 @@ export default function App() {
   const poolRow = linkedRows.find((m) => hasCharacter(m, (name) => name === main))
     ?? (linkedRows.length === 1 ? linkedRows[0] : undefined);
 
+  const gearPage = (encoded: string) => {
+    let name = encoded;
+    try {
+      name = decodeURIComponent(encoded);
+    } catch {
+      // A hand-typed address is used as written.
+    }
+    const own = (value: string) => value.toLowerCase() === name.toLowerCase();
+    const className = standings?.members.find((m) => own(m.name))?.className;
+    return <GearPage key={name} name={name} className={className} />;
+  };
+
   const accountPage = () => {
+    const gear = /^#gear\/([^/]+)$/.exec(hash)?.[1];
+    if (gear) return gearPage(gear);
     if (hash === "#profile") {
       if (!authUser) return authLoading ? <p>Loading...</p> : <p>Log in with Discord to see your characters.</p>;
       return (

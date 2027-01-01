@@ -38,7 +38,14 @@ export function ProfilePage({ user, sharedDkp, onChange }: Props) {
   }
 
   const linked = [mainCharacter, ...user.alts];
-  const character = (name: string) => <a href={characterHref(name)} className="text-sky-400 hover:underline">{name}</a>;
+  const character = (name: string, approved = true) => (
+    <a
+      href={approved ? `#gear/${encodeURIComponent(name)}` : characterHref(name)}
+      className="text-sky-400 hover:underline"
+    >
+      {name}
+    </a>
+  );
 
   return (
     <section aria-labelledby="my-characters-title" className="max-w-2xl rounded bg-neutral-800 p-3">
@@ -46,6 +53,7 @@ export function ProfilePage({ user, sharedDkp, onChange }: Props) {
         Edit Profile • {sharedDkp ? `${sharedDkp} shared DKP` : "main not in standings yet"}
       </h1>
       {error && <p role="alert" className="mb-2 text-sm text-red-300">{error}</p>}
+      <p className="mb-2 text-xs text-neutral-400">Select a character to see its equipment or upload its inventory file.</p>
       <ul className="space-y-1 text-sm">
         {linked.map((name, index) => (
           <li key={name} className="flex items-center gap-3">
@@ -68,7 +76,7 @@ export function ProfilePage({ user, sharedDkp, onChange }: Props) {
         ))}
         {pendingAlts.map((name) => (
           <li key={name} className="flex items-center gap-3">
-            {character(name)}
+            {character(name, false)}
             <span className="text-yellow-300">Alt waiting for admin approval</span>
           </li>
         ))}

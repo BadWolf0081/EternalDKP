@@ -145,6 +145,18 @@ model ItemIcon {
   image Bytes @db.MediumBlob
 }
 
+model CharacterGear {
+  nameKey    String   @db.VarChar(64)
+  slot       String   @db.VarChar(16)
+  augSlot    Int
+  name       String   @db.VarChar(255)
+  uploadedBy String   @db.VarChar(32)
+  uploadedAt DateTime @default(now()) @db.DateTime(3)
+
+  @@id([nameKey, slot, augSlot])
+  @@index([name])
+}
+
 model LootItem {
   id          Int     @id @default(autoincrement())
   name        String  @db.VarChar(255)

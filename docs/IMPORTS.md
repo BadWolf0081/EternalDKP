@@ -91,6 +91,14 @@ site, the script stops with a `HistoryImportGuard` constraint error instead of
 undoing that. Always use a newly generated `history.sql`; older copies do not
 have this protection.
 
+## Character inventory upload
+
+A member opens a character from Edit Profile and chooses the file written in
+game by `/outputfile inventory` (`Name_server-Inventory.txt`). The browser reads
+only the worn slots and their augments; bags, bank, depot and key rings are not
+sent. Each upload replaces that character's equipment. Only the member the
+character is linked to can upload; any logged-in member can view it.
+
 ## Raid dump uploads
 
 Admins upload a raid dump from **Admin → Upload a raid dump**: a tab-separated

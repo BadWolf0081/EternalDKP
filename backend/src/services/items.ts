@@ -44,8 +44,9 @@ async function download(name: string): Promise<ItemDetail | null> {
 }
 
 async function load(name: string): Promise<{ item: ItemDetail | null } | null> {
-  // Only names from our own loot history are looked up.
-  const known = await db.lootItem.findFirst({ where: { name }, select: { name: true } });
+  // Only names from our own loot history and uploaded equipment are looked up.
+  const query = { where: { name }, select: { name: true } };
+  const known = await db.lootItem.findFirst(query) ?? await db.characterGear.findFirst(query);
   if (!known) return null;
 
   const cached = await db.itemDetail.findUnique({ where: { name: known.name } });
@@ -60,7 +61,7 @@ async function load(name: string): Promise<{ item: ItemDetail | null } | null> {
 
 const pending = new Map<string, ReturnType<typeof load>>();
 
-/** Returns null for an item that is not in the history. Simultaneous requests share one lookup. */
+/** Returns null for an item that is neither in the history nor worn by anyone. Simultaneous requests share one lookup. */
 export function getItemDetail(name: string) {
   const key = name.toLowerCase();
   let lookup = pending.get(key);
