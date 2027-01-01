@@ -88,7 +88,9 @@ MariaDB commits DDL immediately), update `backend/prisma/profile.prisma`, and
 never edit a released file. Do not use `prisma db push` on an existing database.
 
 `DiscordUser` lists everyone who has logged in, with their linked main and alts.
-`LoginSession` holds hashed session tokens. Admin approval requires
+`LoginSession` holds hashed session tokens. Admins can unlink a wrongly claimed
+character from the site; unlinking a main removes all of that member's links,
+and each removal is recorded in `CharacterUnlink`. Admin approval requires
 `admin_role_id`, `server_id` and `bot_token` under `[discord]`.
 
 ## Planned EverQuest file imports

@@ -59,4 +59,19 @@ test("shared-pool character links and main-change approval", { skip: !url && "TE
   // Logging in again keeps the character links on the account row.
   await sessions.login({ ...account, username: "renamed" });
   assert.deepEqual(await linked(), { username: "renamed", mainCharacter: alt, alts: main });
+
+  await assert.rejects(profiles.unlink(user, "Stranger", "admin"), /not linked/);
+  await profiles.requestMainChange(user, "User", main);
+  await profiles.unlink(user, main.toUpperCase(), "admin");
+  assert.deepEqual(await profiles.get(user), { mainCharacter: alt, alts: [], pendingMain: null });
+  await profiles.save(other, main, []);
+
+  await profiles.unlink(user, alt, "admin");
+  assert.equal((await profiles.get(user)).mainCharacter, null);
+  assert.deepEqual(await linked(), { username: "renamed", mainCharacter: null, alts: null });
+  assert.ok((await profiles.listLinked()).every((member) => member.discordId !== user));
+  assert.equal(await db.characterUnlink.count({ where: { discordId: user, unlinkedBy: "admin" } }), 2);
+  await profiles.save(user, extra, []);
+  assert.equal((await profiles.get(user)).mainCharacter, extra);
+
 });

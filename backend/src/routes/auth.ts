@@ -274,6 +274,29 @@ router.post("/admin/main-changes/:id", requireOrigin, requireAuth, requireAdmin,
   }
 });
 
+router.get("/admin/members", requireAuth, requireAdmin, async (_req, res: Response) => {
+  try {
+    res.set("Cache-Control", "no-store").json({ members: await profiles.listLinked() });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+
+router.post("/admin/unlink", requireOrigin, requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const { discordId, name } = req.body ?? {};
+  if (typeof discordId !== "string" || !discordId || discordId.length > 32 ||
+      typeof name !== "string" || !name || name.length > 64) {
+    res.status(400).json({ error: "discordId and name required (strings)" });
+    return;
+  }
+  try {
+    await profiles.unlink(discordId, name, req.userId!);
+    res.json({ success: true });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+
 /**
  * GET /auth/me
  * Get current user (requires session)

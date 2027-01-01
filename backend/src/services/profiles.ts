@@ -34,7 +34,10 @@ async function store(tx: Prisma.TransactionClient, discordId: string, mainCharac
   const data = { mainCharacter, alts: JSON.stringify(alts) };
   await tx.characterProfile.upsert({ where: { discordId }, create: { discordId, ...data }, update: data });
   await tx.characterProfileRevision.create({ data: { discordId, ...data } });
-  await tx.discordUser.updateMany({ where: { discordId }, data: { mainCharacter, alts: alts.join(", ") } });
+  await tx.discordUser.updateMany({
+    where: { discordId },
+    data: { mainCharacter: mainCharacter || null, alts: alts.join(", ") || null },
+  });
 }
 
 const profiles = {
@@ -44,7 +47,8 @@ const profiles = {
       db.mainChangeRequest.findUnique({ where: { pendingKey: discordId } }),
     ]);
     return {
-      mainCharacter: profile?.mainCharacter ?? null,
+      // An empty main means an admin unlinked everything; the row stays for its history.
+      mainCharacter: profile?.mainCharacter || null,
       alts: profile ? JSON.parse(profile.alts) : [],
       pendingMain: pending?.toMain ?? null,
     };
@@ -57,7 +61,7 @@ const profiles = {
     try {
       await transaction(async (tx) => {
         const existing = await tx.characterProfile.findUnique({ where: { discordId } });
-        if (existing && key(existing.mainCharacter) !== key(mainCharacter)) {
+        if (existing?.mainCharacter && key(existing.mainCharacter) !== key(mainCharacter)) {
           throw new ProfileError("Changing your main requires admin approval.");
         }
         await tx.characterClaim.deleteMany({ where: { discordId } });
@@ -117,6 +121,47 @@ const profiles = {
       const profile = await tx.characterProfile.findUniqueOrThrow({ where: { discordId: request.discordId } });
       const alts = (JSON.parse(profile.alts) as string[]).filter((name) => key(name) !== key(request.toMain));
       await store(tx, request.discordId, request.toMain, [...alts, profile.mainCharacter]);
+    });
+  },
+
+  /** Members who currently have characters linked. */
+  async listLinked() {
+    const rows = await db.characterProfile.findMany({ where: { mainCharacter: { not: "" } } });
+    const users = await db.discordUser.findMany({
+      where: { discordId: { in: rows.map((row) => row.discordId) } },
+      select: { discordId: true, displayName: true },
+    });
+    const names = new Map(users.map((user) => [user.discordId, user.displayName]));
+    return rows
+      .map((row) => ({
+        discordId: row.discordId,
+        displayName: names.get(row.discordId) ?? row.discordId,
+        mainCharacter: row.mainCharacter,
+        alts: JSON.parse(row.alts) as string[],
+      }))
+      .sort((a, b) => a.displayName.localeCompare(b.displayName));
+  },
+
+  /** Removes an alt, or every link when the name is the main, so it can be claimed again. */
+  async unlink(discordId: string, name: string, adminId: string): Promise<void> {
+    await transaction(async (tx) => {
+      const profile = await tx.characterProfile.findUnique({ where: { discordId } });
+      const main = profile?.mainCharacter ?? "";
+      const alts: string[] = JSON.parse(profile?.alts ?? "[]");
+      const found = [main, ...alts].find((linked) => linked && key(linked) === key(name));
+      if (!found) throw new ProfileError("That character is not linked to this member.");
+      const wasMain = found === main;
+      const removed = wasMain ? [main, ...alts] : [found];
+
+      await tx.characterClaim.deleteMany({ where: { discordId, nameKey: { in: removed.map(key) } } });
+      await tx.characterUnlink.createMany({
+        data: removed.map((characterName) => ({ discordId, characterName, unlinkedBy: adminId })),
+      });
+      await store(tx, discordId, wasMain ? "" : main, wasMain ? [] : alts.filter((alt) => alt !== found));
+      await tx.mainChangeRequest.updateMany({
+        where: { pendingKey: discordId, ...(wasMain ? {} : { toMain: found }) },
+        data: { status: "CANCELLED", pendingKey: null },
+      });
     });
   },
 

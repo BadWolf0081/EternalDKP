@@ -149,6 +149,9 @@ test("Discord login validates state, creates a session, and protects profile mut
       method: "POST", headers: { ...headers, origin }, body: JSON.stringify({ approve: true }),
     });
     assert.equal(denied.status, 403);
+    const unlink = { method: "POST", headers: { ...headers, origin }, body: JSON.stringify({ discordId: "x", name: "y" }) };
+    assert.equal((await request("/auth/admin/unlink", unlink)).status, 403);
+    assert.equal((await request("/auth/admin/members", { headers: { cookie } })).status, 403);
     admin = true;
     assert.equal((await request("/auth/admin/main-changes", { headers: { cookie } })).status, 200);
 

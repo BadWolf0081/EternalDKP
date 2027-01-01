@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { characterHref } from "./MemberSnapshot";
+import { LinkedMembers, type LinkedMember } from "./LinkedMembers";
 
 export interface AccountUser {
   mainCharacter: string | null;
@@ -37,19 +38,24 @@ interface Props {
 
 export function AccountPanel({ user, sharedDkp, onChange }: Props) {
   const [requests, setRequests] = useState<MainChange[]>([]);
+  const [members, setMembers] = useState<LinkedMember[]>([]);
   const [newAlt, setNewAlt] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const loadRequests = async () => {
+  const loadAdminData = async () => {
     if (!user.isAdmin) return;
-    const response = await fetch("/auth/admin/main-changes", { credentials: "same-origin" });
-    if (!response.ok) throw new Error("Could not load approval requests.");
-    setRequests((await response.json()).requests);
+    const [pending, linked] = await Promise.all(["main-changes", "members"].map(async (path) => {
+      const response = await fetch(`/auth/admin/${path}`, { credentials: "same-origin" });
+      if (!response.ok) throw new Error("Could not load admin information.");
+      return response.json();
+    }));
+    setRequests(pending.requests);
+    setMembers(linked.members);
   };
 
   useEffect(() => {
-    loadRequests().catch((err) => setError(err.message));
-  }, [user.isAdmin]);
+    loadAdminData().catch((err) => setError(err.message));
+  }, [user.isAdmin, user.mainCharacter, user.alts.join()]);
 
   const run = async (action: () => Promise<unknown>) => {
     setError(null);
@@ -59,7 +65,7 @@ export function AccountPanel({ user, sharedDkp, onChange }: Props) {
       setError(err instanceof Error ? err.message : "Request failed");
     }
     // Refresh even after a failure: another admin or session may have changed the state.
-    await Promise.all([onChange(), loadRequests()]).catch((err) => setError(err.message));
+    await Promise.all([onChange(), loadAdminData()]).catch((err) => setError(err.message));
   };
 
   const { mainCharacter } = user;
@@ -135,6 +141,13 @@ export function AccountPanel({ user, sharedDkp, onChange }: Props) {
             ))}
           </ul>
         </section>
+      )}
+
+      {user.isAdmin && (
+        <LinkedMembers
+          members={members}
+          onUnlink={(discordId, name) => run(() => send("/auth/admin/unlink", { discordId, name }))}
+        />
       )}
     </div>
   );

@@ -24,8 +24,8 @@ const sessions = {
         username,
         displayName,
         lastLoginAt: now,
-        mainCharacter: profile?.mainCharacter ?? null,
-        alts: profile ? (JSON.parse(profile.alts) as string[]).join(", ") : null,
+        mainCharacter: profile?.mainCharacter || null,
+        alts: (profile && (JSON.parse(profile.alts) as string[]).join(", ")) || null,
       };
       await tx.discordUser.upsert({ where: { discordId }, create: { discordId, ...data }, update: data });
       await tx.loginSession.deleteMany({ where: { expiresAt: { lte: now } } });

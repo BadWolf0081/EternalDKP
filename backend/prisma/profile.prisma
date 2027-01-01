@@ -61,6 +61,16 @@ model LoginSession {
   @@index([expiresAt])
 }
 
+model CharacterUnlink {
+  id            String   @id @default(uuid()) @db.Char(36)
+  discordId     String   @db.VarChar(32)
+  characterName String   @db.VarChar(64)
+  unlinkedBy    String   @db.VarChar(32)
+  unlinkedAt    DateTime @default(now()) @db.DateTime(3)
+
+  @@index([discordId])
+}
+
 // Imported start values. Filled by the SQL file from `import:standings`.
 model StandingsCharacter {
   position     Int      @id
