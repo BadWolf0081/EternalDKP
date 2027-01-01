@@ -4,7 +4,7 @@ import { postAdjustment, previewAdjustment, type Adjustment } from "../services/
 import { getDecay, previewDecay, saveDecay, type DecaySettings } from "../services/decay.js";
 import { addLoot, DISCOUNTS, listRemovedLoot, lootOptions, removeLoot, restoreLoot } from "../services/loot.js";
 import profiles, { ProfileError } from "../services/profiles.js";
-import { decideCharacter, deleteRaid, listNewCharacters, postRaid, previewRaid } from "../services/raids.js";
+import { addCharacter, decideCharacter, deleteRaid, listNewCharacters, postRaid, previewRaid } from "../services/raids.js";
 import { saveBanner, saveNames } from "../services/site.js";
 import { requireAdmin, requireAuth, requireOrigin, requirePermission, type AuthRequest } from "./auth.js";
 
@@ -50,6 +50,14 @@ router.post("/alt-requests/:id", characters, requireOrigin, (req: AuthRequest, r
 });
 
 router.get("/characters", characters, (_req, res) => send(res, async () => ({ characters: await listNewCharacters() })));
+
+router.post("/characters", characters, requireOrigin, (req: AuthRequest, res) => {
+  const { name, action, altOf } = req.body ?? {};
+  if (!text(name, 64) || !["main", "alt"].includes(action) || (action === "alt" && !text(altOf, 64))) {
+    return invalid(res);
+  }
+  return send(res, () => addCharacter(name.trim(), { action, altOf: altOf?.trim() }, req.userId!));
+});
 
 router.post("/characters/:id", characters, requireOrigin, (req: AuthRequest, res) => {
   const id = Number(req.params.id);

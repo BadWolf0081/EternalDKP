@@ -5,6 +5,7 @@ import { charged } from "./AddItem";
 
 interface Options {
   characters: string[];
+  owners: Record<string, string>;
   items: { name: string; price: string | null; isBase: boolean }[];
 }
 
@@ -34,12 +35,15 @@ const localInput = (date: Date) =>
   new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
 function buildRows(drops: Drop[], options: Options, raid: RaidData, from: string, to: string,
-  everyone: boolean): Row[] {
+  everyone: boolean, added: string[]) {
   const start = new Date(from).getTime() / 1000;
   const end = new Date(to).getTime() / 1000;
   const roster = new Map(options.characters.map((name) => [lower(name), name]));
   const items = new Map(options.items.map((item) => [lower(item.name), item]));
-  const attended = new Set(raid.attendees.map((a) => lower(a.name)));
+  // A main or alt of anyone on the raid counts as being there.
+  const pool = (name: string) => lower(options.owners[name] ?? name);
+  const attended = new Set(raid.attendees.map((a) => pool(a.name)));
+  const justAdded = new Set(added.map(lower));
 
   const onRaid = new Map<string, number>();
   for (const item of raid.items) {
@@ -49,9 +53,16 @@ function buildRows(drops: Drop[], options: Options, raid: RaidData, from: string
 
   const seen = new Map<string, number>();
   const rows: Row[] = [];
+  const unknown = new Map<string, { name: string; count: number; item: string }>();
   for (const drop of drops) {
+    if (drop.at < start || drop.at > end) continue;
     const character = roster.get(lower(drop.looter));
-    if (!character || drop.at < start || drop.at > end || (!everyone && !attended.has(lower(character)))) continue;
+    if (!character) {
+      const entry = unknown.get(lower(drop.looter)) ?? { name: drop.looter, count: 0, item: drop.item };
+      unknown.set(lower(drop.looter), { ...entry, count: entry.count + 1 });
+      continue;
+    }
+    if (!everyone && !attended.has(pool(character)) && !justAdded.has(lower(character))) continue;
     const known = items.get(lower(drop.item));
     // Each copy of an item with a DKP price is its own purchase.
     const copies = known?.price && drop.quantity <= 10 ? drop.quantity : 1;
@@ -74,10 +85,13 @@ function buildRows(drops: Drop[], options: Options, raid: RaidData, from: string
       });
     }
   }
-  return rows.sort((a, b) => Number(!a.price) - Number(!b.price) || a.at - b.at);
+  rows.sort((a, b) => Number(!a.price) - Number(!b.price) || a.at - b.at);
+  return { rows, unknown: [...unknown.values()] };
 }
 
-export function LootImport({ raidId }: { raidId: string }) {
+export function LootImport({ raidId, canAddCharacters }: { raidId: string; canAddCharacters: boolean }) {
+  const [added, setAdded] = useState<string[]>([]);
+  const [altOf, setAltOf] = useState<Record<string, string>>({});
   const [options, setOptions] = useState<Options | null>(null);
   const [raid, setRaid] = useState<RaidData | null>(null);
   const [file, setFile] = useState<string | null>(null);
@@ -125,8 +139,25 @@ export function LootImport({ raidId }: { raidId: string }) {
     }
   };
 
-  const rows = (drops && options && raid ? buildRows(drops, options, raid, from, to, everyone) : [])
-    .filter((row) => !pricedOnly || row.price);
+  const built = drops && options && raid
+    ? buildRows(drops, options, raid, from, to, everyone, added)
+    : { rows: [], unknown: [] };
+  const rows = built.rows.filter((row) => !pricedOnly || row.price);
+
+  const addCharacter = async (name: string, body: { action: "main" } | { action: "alt"; altOf: string }) => {
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      await send("/auth/admin/characters", { name, ...body });
+      setOptions(await get("/auth/admin/loot-options"));
+      setAdded((current) => [...current, name]);
+      setMessage(body.action === "alt" ? `Added ${name} as an alt of ${body.altOf}.` : `Added ${name} as a new main.`);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+    setBusy(false);
+  };
   const view = rows.map((row) => {
     const edit = edits[row.key] ?? {};
     const price = edit.price ?? (row.price ?? "0");
@@ -228,6 +259,57 @@ export function LootImport({ raidId }: { raidId: string }) {
               {drops.length > 0 && ` The last loot in this log is from ${new Date(drops[drops.length - 1].at * 1000).toLocaleString()}.`}
             </p>
           )}
+          {built.unknown.length > 0 && (
+            <section aria-label="Looters not on the roster" className="rounded border border-yellow-600 p-2">
+              <h2 className="font-semibold">Looters not on the roster ({built.unknown.length})</h2>
+              <p className="text-neutral-400">
+                {canAddCharacters
+                  ? "Add them to charge their loot. Leave anyone who is not in the guild."
+                  : "Someone who can manage characters needs to add them."}
+              </p>
+              {canAddCharacters && (
+                <ul>
+                  <datalist id="loot-mains">
+                    {options!.characters.filter((name) => !options!.owners[name]).map((name) => <option key={name} value={name} />)}
+                  </datalist>
+                  {built.unknown.map(({ name, count, item }) => (
+                    <li key={name} className="flex flex-wrap items-center gap-2 py-1">
+                      <span className="flex-1">
+                        <strong>{name}</strong>{" "}
+                        <span className="text-neutral-400">{item}{count > 1 && ` and ${count - 1} more`}</span>
+                      </span>
+                      <input
+                        aria-label={`Main for ${name}`}
+                        list="loot-mains"
+                        placeholder="Alt of..."
+                        className={field}
+                        value={altOf[name] ?? ""}
+                        onChange={(e) => setAltOf({ ...altOf, [name]: e.target.value })}
+                      />
+                      <button
+                        type="button"
+                        className={button}
+                        disabled={busy || !altOf[name]?.trim()}
+                        onClick={() => addCharacter(name, { action: "alt", altOf: altOf[name].trim() })}
+                      >
+                        Add as alt
+                      </button>
+                      <button
+                        type="button"
+                        className={button}
+                        disabled={busy}
+                        onClick={() => {
+                          if (window.confirm(`Add ${name} as a new main?`)) void addCharacter(name, { action: "main" });
+                        }}
+                      >
+                        New main
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
           <ul className="divide-y divide-neutral-700">
             {view.slice(0, LIMIT).map((row) => (
               <li key={row.key} className="flex flex-wrap items-center gap-3 py-2">
@@ -240,7 +322,9 @@ export function LootImport({ raidId }: { raidId: string }) {
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{row.item}{row.quantity > 1 && ` ×${row.quantity}`}</p>
                   <p className="text-neutral-400">
-                    {row.character} • {new Date(row.at * 1000).toLocaleTimeString()}
+                    {row.character}
+                    {options!.owners[row.character] && ` (alt of ${options!.owners[row.character]})`}
+                    {" "}• {new Date(row.at * 1000).toLocaleTimeString()}
                     {row.already && <span className="text-yellow-300"> • already on this raid</span>}
                     {row.price && !row.isBase && <span className="text-yellow-300"> • price is last paid on the old site</span>}
                   </p>

@@ -7,14 +7,20 @@ export const DISCOUNTS = [0, 35, 65];
 
 /** Names to autocomplete, and each item's last base price, or last paid price if none is on record. */
 export async function lootOptions() {
-  const [characters, rows] = await Promise.all([
-    db.rosterCharacter.findMany({
-      where: { status: { not: "REJECTED" } }, select: { name: true }, orderBy: { name: "asc" },
-    }),
+  const [roster, rows] = await Promise.all([
+    loadRoster(db),
     db.lootItem.findMany({
       select: { name: true, value: true, basePrice: true }, orderBy: [{ awardedAt: "desc" }, { id: "desc" }],
     }),
   ]);
+  const characters = roster.characters.filter((c) => c.status !== "REJECTED")
+    .sort((a, b) => a.name.localeCompare(b.name));
+  // Alts by name, with the main whose pool they spend from.
+  const owners: Record<string, string> = {};
+  for (const character of characters) {
+    const main = roster.mainOf(roster.groupOf(character));
+    if (main.id !== character.id) owners[character.name] = main.name;
+  }
   const items = new Map<string, { name: string; price: string | null; isBase: boolean }>();
   for (const row of rows) {
     const key = row.name.toLowerCase();
@@ -29,6 +35,7 @@ export async function lootOptions() {
   }
   return {
     characters: characters.map((c) => c.name),
+    owners,
     items: [...items.values()].sort((a, b) => a.name.localeCompare(b.name)),
   };
 }

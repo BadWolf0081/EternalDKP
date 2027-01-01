@@ -140,7 +140,9 @@ with who deleted it, is kept in `RaidDeletion`.
 lines from `eqlog_Name_server.txt` ("You" is that name). The file is read in the
 browser; only the items imported are sent. It lists loot from the raid's day by
 attendees, ticks items that have a DKP price, and charges nothing until
-confirmed. Importing the same log line again does not charge twice.
+confirmed. Importing the same log line again does not charge twice. Looters not
+on the roster are listed so someone who can manage characters can add each as an
+alt or a new main.
 
 ## Database versions and character links
 

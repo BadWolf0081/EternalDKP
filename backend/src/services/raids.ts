@@ -199,38 +199,57 @@ export async function listNewCharacters() {
 
 export type CharacterVerdict = { action: "main" | "reject" } | { action: "alt"; altOf: string };
 
+async function decide(tx: Prisma.TransactionClient, id: number, verdict: CharacterVerdict, adminId: string) {
+  const roster = await loadRoster(tx);
+  const character = roster.byId.get(id);
+  if (character?.status !== "PENDING") throw new ProfileError("That character is no longer waiting.");
+
+  let main = character;
+  if (verdict.action === "alt") {
+    const named = roster.find(verdict.altOf);
+    main = named ? roster.mainOf(roster.groupOf(named)) : character;
+    if (!named || main.id === id || main.status !== "ACTIVE") {
+      throw new ProfileError("Choose an existing, approved character as the main.");
+    }
+    await tx.rosterCharacter.updateMany({
+      where: { OR: [{ id }, { poolId: id }] },
+      data: { poolId: main.poolId },
+    });
+  }
+  const rejected = verdict.action === "reject";
+  await tx.rosterCharacter.update({
+    where: { id },
+    data: { status: rejected ? "REJECTED" : "ACTIVE", active: !rejected },
+  });
+  await tx.characterDecision.create({
+    data: {
+      characterId: id,
+      decision: verdict.action.toUpperCase(),
+      altOf: verdict.action === "alt" ? main.id : null,
+      decidedBy: adminId,
+    },
+  });
+  if (!rejected) await releaseHeldDkp(tx, id, main.name, adminId);
+}
+
 /** Approves a new character as a main, attaches it to an existing main, or rejects it. */
 export async function decideCharacter(id: number, verdict: CharacterVerdict, adminId: string): Promise<void> {
+  await db.$transaction((tx) => decide(tx, id, verdict, adminId), { isolationLevel: "Serializable", timeout: 20_000 });
+}
+
+/** Registers a character first seen outside a raid dump, such as in a loot log. */
+export async function addCharacter(name: string, verdict: CharacterVerdict, adminId: string): Promise<void> {
+  if (!NAME.test(name)) throw new ProfileError("That is not a character name.");
   await db.$transaction(async (tx) => {
     const roster = await loadRoster(tx);
-    const character = roster.byId.get(id);
-    if (character?.status !== "PENDING") throw new ProfileError("That character is no longer waiting.");
-
-    let main = character;
-    if (verdict.action === "alt") {
-      const named = roster.find(verdict.altOf);
-      main = named ? roster.mainOf(roster.groupOf(named)) : character;
-      if (!named || main.id === id || main.status !== "ACTIVE") {
-        throw new ProfileError("Choose an existing, approved character as the main.");
-      }
-      await tx.rosterCharacter.updateMany({
-        where: { OR: [{ id }, { poolId: id }] },
-        data: { poolId: main.poolId },
-      });
+    if (roster.find(name)) throw new ProfileError(`${name} is already on the roster.`);
+    const link = roster.linkFor(name);
+    if (link && link.main.toLowerCase() !== name.toLowerCase() && (verdict.action !== "alt" ||
+        roster.find(verdict.altOf)?.name.toLowerCase() !== link.main.toLowerCase())) {
+      throw new ProfileError(`${name} is registered as an alt of ${link.main}.`);
     }
-    const rejected = verdict.action === "reject";
-    await tx.rosterCharacter.update({
-      where: { id },
-      data: { status: rejected ? "REJECTED" : "ACTIVE", active: !rejected },
-    });
-    await tx.characterDecision.create({
-      data: {
-        characterId: id,
-        decision: verdict.action.toUpperCase(),
-        altOf: verdict.action === "alt" ? main.id : null,
-        decidedBy: adminId,
-      },
-    });
-    if (!rejected) await releaseHeldDkp(tx, id, main.name, adminId);
+    const { id } = await tx.rosterCharacter.create({ data: { name, poolId: 0, status: "PENDING" } });
+    await tx.rosterCharacter.update({ where: { id }, data: { poolId: id } });
+    await decide(tx, id, verdict, adminId);
   }, { isolationLevel: "Serializable", timeout: 20_000 });
 }

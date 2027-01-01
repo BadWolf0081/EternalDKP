@@ -48,7 +48,7 @@ function historyPage(hash: string, permissions: string[]) {
     if (!permissions.includes("loot")) return <p>You do not have permission to add items.</p>;
     return lootPage === "add-item"
       ? <AddItem key={lootRaid} raidId={lootRaid} />
-      : <LootImport key={lootRaid} raidId={lootRaid} />;
+      : <LootImport key={lootRaid} raidId={lootRaid} canAddCharacters={permissions.includes("characters")} />;
   }
   const [, page, id] = /^#(raids|raid|items|events)(?:\/(\d+))?$/.exec(hash) ?? [];
   if (page === "raids") return <RaidList key={id ?? "all"} eventId={id} permissions={permissions} />;

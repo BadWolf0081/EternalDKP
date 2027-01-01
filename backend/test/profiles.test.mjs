@@ -282,7 +282,11 @@ STR: +7<span class="herosta">+3</span>  DEX: +5<br><a href="/x">Stun &amp; Snap<
     await assert.rejects(loot.restoreLoot(added.itemId, "admin"), /already been undone/);
     await loot.removeLoot(added.itemId, "admin");
 
-    await assert.rejects(reload(), /constraint/i);
+    // A looter first seen in a log joins as an alt or a main; a bad request leaves nothing behind.
+    await assert.rejects(raids.addCharacter("Lootalt", { action: "alt", altOf: "Nobody" }, "admin"), /approved character/);
+    await raids.addCharacter("Lootalt", { action: "alt", altOf: "Aaa" }, "admin");
+    assert.equal((await loot.lootOptions()).owners.Lootalt, "Aaa");
+    await assert.rejects(raids.addCharacter("lootalt", { action: "main" }, "admin"), /already on the roster/);
 
     // Bulk adjustments post once per key; percentages use each balance and skip empty ones.
     const adjustments = await import("../dist/services/adjustments.js");
