@@ -3,7 +3,7 @@ import "./index.css";
 import { ProfileCreation } from "./components/ProfileCreation";
 import { MemberSnapshot } from "./components/MemberSnapshot";
 import { AccountPanel, type AccountUser } from "./components/AccountPanel";
-import type { SnapshotMember } from "./memberSnapshot";
+import { hasCharacter, type SnapshotMember } from "./memberSnapshot";
 
 interface AuthUser extends AccountUser {
   discordId: string;
@@ -101,8 +101,9 @@ export default function App() {
   const linked = new Set(
     (authUser?.mainCharacter ? [authUser.mainCharacter, ...authUser.alts] : []).map((name) => name.toLowerCase()),
   );
-  const linkedRows = standings?.members.filter((m) => linked.has(m.name.toLowerCase())) ?? [];
-  const poolRow = linkedRows.find((m) => m.name.toLowerCase() === authUser?.mainCharacter?.toLowerCase())
+  const linkedRows = standings?.members.filter((m) => hasCharacter(m, (name) => linked.has(name))) ?? [];
+  const main = authUser?.mainCharacter?.toLowerCase();
+  const poolRow = linkedRows.find((m) => hasCharacter(m, (name) => name === main))
     ?? (linkedRows.length === 1 ? linkedRows[0] : undefined);
 
   return (

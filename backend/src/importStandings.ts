@@ -1,6 +1,9 @@
+import { createReadStream } from "node:fs";
 import { copyFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { createInterface } from "node:readline";
 import config from "./config.js";
+import { convertEqdkpBackup } from "./services/eqdkp.js";
 import { parseMemberSnapshot } from "./services/standings.js";
 
 async function main() {
@@ -10,7 +13,15 @@ async function main() {
   if (!path.isAbsolute(target)) throw new Error("The standings snapshot path must be absolute.");
 
   // npm runs workspace scripts inside backend/; resolve from where the user typed the command.
-  const text = await readFile(path.resolve(process.env.INIT_CWD ?? process.cwd(), source), "utf8");
+  const file = path.resolve(process.env.INIT_CWD ?? process.cwd(), source);
+  // EQdkp counts attendance back from today; its backup filename records when that was.
+  const madeAt = /_(\d{10})_/.exec(path.basename(file))?.[1];
+  const text = file.toLowerCase().endsWith(".sql")
+    ? await convertEqdkpBackup(
+        createInterface({ input: createReadStream(file, "utf8"), crlfDelay: Infinity }),
+        { now: madeAt ? Number(madeAt) : undefined },
+      )
+    : await readFile(file, "utf8");
   const members = parseMemberSnapshot(text);
 
   await mkdir(path.dirname(target), { recursive: true });

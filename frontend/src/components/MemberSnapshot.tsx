@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import {
+  hasCharacter,
   rankByDkp,
   sortSnapshotMembers,
   type SnapshotMember,
@@ -58,10 +59,14 @@ export function MemberSnapshot({ members, updatedAt, selectedName }: Props) {
   const [classFilter, setClassFilter] = useState("");
   const [field, setField] = useState<SnapshotSortField>("dkp");
   const [direction, setDirection] = useState<SnapshotSortDirection>("descending");
-  const ranks = rankByDkp(members);
+  const [showInactive, setShowInactive] = useState(false);
+  const active = members.filter((m) => !m.inactive);
 
   if (selectedName !== null) {
-    const member = members.find((m) => m.name.toLowerCase() === selectedName.toLowerCase());
+    const wanted = selectedName.toLowerCase();
+    const member = members.find((m) => hasCharacter(m, (name) => name === wanted));
+    const pool = member?.inactive ? members : active;
+    const ranks = rankByDkp(pool);
     return (
       <section aria-labelledby="character-title">
         <a href="#" className="text-sm text-sky-400 underline">← Back to standings</a>
@@ -71,7 +76,8 @@ export function MemberSnapshot({ members, updatedAt, selectedName }: Props) {
             {[
               ["Current DKP", member.dkp],
               ["Raids (30 days)", member.attendance],
-              ["DKP position", `${ranks.get(member.id)} of ${members.length}`],
+              ["DKP position", `${ranks.get(member.id)} of ${pool.length}`],
+              ["Alts (shared DKP)", member.alts?.join(", ")],
               ["Class", member.className],
               ["Rank", member.rank],
               ["Type", member.type],
@@ -103,8 +109,12 @@ export function MemberSnapshot({ members, updatedAt, selectedName }: Props) {
 
   const classes = [...new Set(members.flatMap((m) => (m.className ? [m.className] : [])))].sort();
   const query = search.trim().toLowerCase();
-  const visible = sortSnapshotMembers(members, field, direction).filter(
-    (member) => member.name.toLowerCase().includes(query) && (!classFilter || member.className === classFilter),
+  // A search also finds inactive characters, so nobody's DKP looks missing.
+  const listed = showInactive ? members : active;
+  const ranks = rankByDkp(listed);
+  const visible = sortSnapshotMembers(query ? members : listed, field, direction).filter(
+    (member) => hasCharacter(member, (name) => name.includes(query))
+      && (!classFilter || member.className === classFilter),
   );
   const control = "rounded border border-neutral-600 bg-neutral-800 px-2 py-1";
 
@@ -127,6 +137,12 @@ export function MemberSnapshot({ members, updatedAt, selectedName }: Props) {
           placeholder="Search..."
           className={`${control} w-56 max-w-full`}
         />
+        {active.length < members.length && (
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={showInactive} onChange={(event) => setShowInactive(event.target.checked)} />
+            Show inactive
+          </label>
+        )}
         <span className="text-neutral-400">
           {visible.length} of {members.length} characters • Updated {new Date(updatedAt).toLocaleString()}
         </span>
@@ -154,9 +170,11 @@ export function MemberSnapshot({ members, updatedAt, selectedName }: Props) {
           <tbody>
             {visible.map((member) => (
               <tr key={member.id} className="odd:bg-neutral-900 even:bg-neutral-800 hover:bg-neutral-700">
-                <td className="px-3 py-2 text-right tabular-nums">{ranks.get(member.id)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{ranks.get(member.id) ?? "—"}</td>
                 <td className="px-3 py-2">
                   <a href={characterHref(member.name)} className="text-sky-400 hover:underline">{member.name}</a>
+                                    {member.alts && <span className="ml-2 text-xs text-neutral-400" title={member.alts.join(", ")}>+{member.alts.length} alt{member.alts.length > 1 ? "s" : ""}</span>}
+                                    {member.inactive && <span className="ml-2 text-xs text-neutral-500">inactive</span>}
                 </td>
                 <td className={`px-3 py-2 tabular-nums ${dkpColor(member.dkp)}`}>{member.dkp}</td>
                 <td className={`px-3 py-2 tabular-nums ${attendanceColor(member.attendancePercent)}`}>

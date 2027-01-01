@@ -7,6 +7,8 @@ export interface SnapshotDetails {
   lastItem?: string;
   lastItemDate?: string;
   type?: string;
+  alts?: string[];
+  inactive?: boolean;
 }
 
 export interface SnapshotMember extends SnapshotDetails {
@@ -19,16 +21,19 @@ export interface SnapshotMember extends SnapshotDetails {
 
 const CLASS_NAMES = new Set([
   "bard", "beastlord", "berserker", "cleric", "druid", "enchanter", "magician", "monk",
-  "necromancer", "paladin", "ranger", "rogue", "shadow knight", "shaman", "warrior", "wizard",
+  "necromancer", "paladin", "ranger", "rogue", "shadow knight", "shaman", "warrior", "wizard", "unknown",
 ]);
 const DATE = /^\d{2}\.\d{2}\.\d{2}$/;
 
 // Anchored on the class name and dates because copying the table can drop empty cells.
 function parseDetails(fields: string[]): SnapshotDetails {
   const cells = fields.filter(Boolean);
+  const tags: SnapshotDetails = {};
+  if (cells.at(-1) === "inactive") tags.inactive = Boolean(cells.pop());
+  if (cells.at(-1)?.startsWith("alts:")) tags.alts = cells.pop()!.slice(5).split(",");
   const classIndex = cells.findIndex((cell) => CLASS_NAMES.has(cell.toLowerCase()));
-  if (classIndex === -1) return {};
-  const details: SnapshotDetails = { className: cells[classIndex] };
+  if (classIndex === -1) return tags;
+  const details: SnapshotDetails = { ...tags, className: cells[classIndex] };
   if (classIndex > 0) details.rank = cells.slice(0, classIndex).join(" ");
   const rest = cells.slice(classIndex + 1);
   if (/^(main|twink)$/i.test(rest.at(-1) ?? "")) details.type = rest.pop();

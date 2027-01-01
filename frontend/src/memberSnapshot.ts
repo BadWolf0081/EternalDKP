@@ -10,7 +10,13 @@ export interface SnapshotMember {
   lastItem?: string;
   lastItemDate?: string;
   type?: string;
+  alts?: string[];
+  inactive?: boolean;
 }
+
+/** True when the name is this character or one of the alts sharing its pool. */
+export const hasCharacter = (member: SnapshotMember, matches: (name: string) => boolean) =>
+  [member.name, ...(member.alts ?? [])].some((name) => matches(name.toLowerCase()));
 
 export type SnapshotSortField =
   "name" | "attendance" | "dkp" | "rank" | "className" | "lastRaid" | "lastItem" | "lastItemDate" | "type";

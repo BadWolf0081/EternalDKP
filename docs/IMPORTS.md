@@ -6,10 +6,36 @@ Standings are **public**: anyone who can reach the site can read character
 names, DKP and attendance without logging in. Characters do not need a
 registered user.
 
+### From an EQdkp Plus backup (recommended)
+
+Download a database backup from the old site's admin panel, then run from the
+repository root:
+
+```sh
+npm run import:standings -- /path/to/eqdkp-fbackup_<time>_<hash>.sql
+```
+
+Only the character, rank, raid, item and adjustment tables are read. There is one
+row per main: alt DKP, attendance and loot are pooled into it, and alt names
+remain searchable. Characters that EQdkp marks inactive are hidden until
+"Show inactive" is ticked or they are searched for. DKP is
+`raid values - item costs + adjustments`; decay (APA) is not supported.
+Attendance covers the 30 days before the time in the backup filename. Dates use
+the `America/New_York` timezone.
+
+The backup holds private account data. Never commit it; delete server copies
+after importing. Alternatively, import on another machine and copy only
+`data/standings.tsv` to the server.
+
+### From pasted rows
+
 1. On the old site's points page, copy the member rows and save them as a UTF-8
    text file.
 2. From the repository root run `npm run import:standings -- <file>`.
-3. Reload the page; no restart is needed.
+
+### Format and storage
+
+Reload the page after importing; no restart is needed.
 
 Each row is `rank, name, DKP, attendance`, tab-separated (the rank may be on its
 own line). Attendance is `75% (3/4)` or `N/A`. The columns that follow on the
