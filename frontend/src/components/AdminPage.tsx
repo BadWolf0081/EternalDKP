@@ -79,9 +79,14 @@ export function AdminPage({ mainNames, site, onChange }: {
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">Admin</h1>
-      <a href="#admin/raid-upload" className="inline-block rounded bg-blue-600 px-4 py-2 text-sm font-semibold hover:bg-blue-700">
-        Upload a raid dump
-      </a>
+      <div className="flex flex-wrap gap-2">
+        <a href="#admin/raid-upload" className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold hover:bg-blue-700">
+          Upload a raid dump
+        </a>
+        <a href="#admin/adjustments" className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold hover:bg-blue-700">
+          DKP adjustments
+        </a>
+      </div>
       {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
 
       <Panel title="New characters" empty={!newCharacters.length}>

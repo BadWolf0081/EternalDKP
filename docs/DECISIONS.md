@@ -30,6 +30,7 @@
 | D026 | Confirmed | 2027-01-01 | Admins add loot on a raid at a base price with an optional 35% or 65% discount, neither selected by default. The discounted amount is charged to the named character's pool. Removing an entry returns the DKP and keeps a copy. No balance check is applied. | Owner rule. Whether spending may exceed a balance is undecided. | backend/src/services/loot.ts |
 | D027 | Confirmed | 2027-01-01 | Admins set the guild name, server name and header banner on the site; they are stored in the database. | Owner request. | backend/src/services/site.ts |
 | D028 | Confirmed | 2027-01-01 | Visitors who are not signed in see only active members' names and current DKP; everything else, including character history and inactive members, requires Discord login. Replaces the public history pages. | Owner rule. | backend/src/routes/standings.ts, backend/src/routes/history.ts |
+| D029 | Confirmed | 2027-01-01 | Admins add or remove DKP for selected members, by a fixed amount each or a percentage of current DKP, with a required reason. Percentages skip zero and negative balances and round to 0.01. Corrections are further adjustments. | Owner request; the percentage handling is an implementation choice open to change. | backend/src/services/adjustments.ts |
 
 **How to Add Decisions**:
 1. Assign ID: continue from last (e.g., D016)

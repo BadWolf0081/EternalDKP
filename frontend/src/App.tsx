@@ -7,6 +7,7 @@ import { EventList, ItemList, RaidDetail, RaidList } from "./components/History"
 import { ProfilePage } from "./components/ProfilePage";
 import { AdminPage } from "./components/AdminPage";
 import { RaidUpload } from "./components/RaidUpload";
+import { AdjustDkp } from "./components/AdjustDkp";
 import type { Site } from "./components/SiteSettings";
 import type { AccountUser } from "./api";
 import { hasCharacter, type SnapshotMember } from "./memberSnapshot";
@@ -166,10 +167,13 @@ export default function App() {
         />
       );
     }
-    if (hash !== "#admin" && hash !== "#admin/raid-upload") return null;
+    if (!["#admin", "#admin/raid-upload", "#admin/adjustments"].includes(hash)) return null;
     // The server enforces admin access; this only avoids showing a page that cannot work.
     if (!authUser?.isAdmin) return authLoading ? <p>Loading...</p> : <p>Admins only.</p>;
     if (hash === "#admin/raid-upload") return <RaidUpload />;
+    if (hash === "#admin/adjustments") {
+      return <AdjustDkp members={standings?.members ?? []} onChange={loadStandings} />;
+    }
     if (!site) return <p>Loading...</p>;
     return (
       <AdminPage

@@ -283,6 +283,25 @@ STR: +7<span class="herosta">+3</span>  DEX: +5<br><a href="/x">Stun &amp; Snap<
 
     await assert.rejects(reload(), /constraint/i);
 
+    // Bulk adjustments post once per key; percentages use each balance and skip empty ones.
+    const adjustments = await import("../dist/services/adjustments.js");
+    const { members } = await history.readHistoryStandings();
+    const rich = members.find((m) => m.name === "Aaa");
+    const broke = members.find((m) => Number(m.dkp) <= 0);
+    const memberIds = [rich.id, ...(broke ? [broke.id] : [])];
+    const percent = { memberIds, mode: "percent", value: "-10" };
+    const change = Math.round(Number(rich.dkp) * 10) / 100;
+    assert.equal((await adjustments.previewAdjustment(percent)).find((m) => m.id === rich.id).change,
+      (-change).toFixed(2));
+    const batch = { ...percent, reason: "Decay", entryKey: upload([]).uploadKey };
+    assert.deepEqual(await adjustments.postAdjustment(batch, "admin"), { count: 1 });
+    assert.deepEqual(await adjustments.postAdjustment(batch, "admin"), { count: 1 });
+    assert.equal((await dkp()).Aaa, (Number(rich.dkp) - change).toFixed(2));
+    await adjustments.postAdjustment(
+      { memberIds, mode: "percent", value: "-100", reason: "Reset", entryKey: upload([]).uploadKey }, "admin");
+    assert.equal((await dkp()).Aaa, "0.00");
+    await assert.rejects(adjustments.previewAdjustment({ ...percent, memberIds: [999999] }), /member list has changed/);
+
     const site = await import("../dist/services/site.js");
     await db.siteSetting.deleteMany();
     assert.equal((await site.getSite()).guildName, "Echoes in Eternity");

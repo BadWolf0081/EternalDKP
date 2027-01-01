@@ -8,7 +8,8 @@ const SCHEMAS = ["004-raid-history.sql", "005-raid-uploads.sql", "006-raid-delet
 const GUARD = [
   "CREATE OR REPLACE TABLE `HistoryImportGuard` (`raids_changed_on_this_site` INT CHECK (`raids_changed_on_this_site` = 0));",
   "INSERT INTO `HistoryImportGuard` SELECT 1 FROM `Raid` WHERE `createdBy` IS NOT NULL UNION ALL SELECT 1 FROM `RaidDeletion`"
-    + " UNION ALL SELECT 1 FROM `LootItem` WHERE `createdBy` IS NOT NULL UNION ALL SELECT 1 FROM `LootRemoval` LIMIT 1;",
+    + " UNION ALL SELECT 1 FROM `LootItem` WHERE `createdBy` IS NOT NULL UNION ALL SELECT 1 FROM `LootRemoval`"
+    + " UNION ALL SELECT 1 FROM `DkpAdjustment` WHERE `createdBy` IS NOT NULL LIMIT 1;",
   "DROP TABLE `HistoryImportGuard`;",
 ];
 

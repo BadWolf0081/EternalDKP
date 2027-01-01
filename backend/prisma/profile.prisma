@@ -191,7 +191,9 @@ model DkpAdjustment {
   reason      String? @db.Text
   adjustedAt  Int
   createdBy   String? @db.VarChar(32)
+  batchKey    String? @db.Char(36)
 
+  @@unique([batchKey, characterId])
   @@index([characterId])
   @@index([raidId])
 }

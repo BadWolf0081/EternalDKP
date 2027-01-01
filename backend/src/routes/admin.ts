@@ -1,4 +1,5 @@
 import { Router, type Response } from "express";
+import { postAdjustment, previewAdjustment, type Adjustment } from "../services/adjustments.js";
 import { addLoot, DISCOUNTS, listRemovedLoot, lootOptions, removeLoot, restoreLoot } from "../services/loot.js";
 import profiles, { ProfileError } from "../services/profiles.js";
 import { decideCharacter, deleteRaid, listNewCharacters, postRaid, previewRaid } from "../services/raids.js";
@@ -113,6 +114,34 @@ router.post("/items/:id/restore", requireOrigin, (req: AuthRequest, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id)) return invalid(res);
   return send(res, () => restoreLoot(id, req.userId!));
+});
+
+function adjustmentFrom(body: unknown): Adjustment | null {
+  const { memberIds, mode, value } = (body ?? {}) as Record<string, unknown>;
+  if (!Array.isArray(memberIds) || !memberIds.length || memberIds.length > 5000 ||
+      !memberIds.every((id) => Number.isSafeInteger(id)) || (mode !== "amount" && mode !== "percent") ||
+      typeof value !== "string" || !/^-?\d{1,6}(\.\d{1,4})?$/.test(value) || !Number(value) ||
+      (mode === "percent" && Math.abs(Number(value)) > 100)) {
+    return null;
+  }
+  return { memberIds: memberIds as number[], mode, value };
+}
+
+const badAdjustment = "Select members and enter an amount above 0 (a percentage can be at most 100).";
+
+router.post("/adjustments/preview", requireOrigin, (req, res) => {
+  const adjustment = adjustmentFrom(req.body);
+  if (!adjustment) return invalid(res, badAdjustment);
+  return send(res, async () => ({ members: await previewAdjustment(adjustment) }));
+});
+
+router.post("/adjustments", requireOrigin, (req: AuthRequest, res) => {
+  const adjustment = adjustmentFrom(req.body);
+  const { reason, entryKey } = req.body ?? {};
+  if (!adjustment) return invalid(res, badAdjustment);
+  if (!text(reason, 500)) return invalid(res, "Enter the reason for this adjustment.");
+  if (typeof entryKey !== "string" || !/^[0-9a-f-]{36}$/i.test(entryKey)) return invalid(res);
+  return send(res, () => postAdjustment({ ...adjustment, reason: reason.trim(), entryKey }, req.userId!));
 });
 
 router.post("/site", requireOrigin, (req: AuthRequest, res) => {
