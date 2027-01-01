@@ -1,5 +1,6 @@
 import { Router, type Response } from "express";
 import { postAdjustment, previewAdjustment, type Adjustment } from "../services/adjustments.js";
+import { getDecay, previewDecay, saveDecay, type DecaySettings } from "../services/decay.js";
 import { addLoot, DISCOUNTS, listRemovedLoot, lootOptions, removeLoot, restoreLoot } from "../services/loot.js";
 import profiles, { ProfileError } from "../services/profiles.js";
 import { decideCharacter, deleteRaid, listNewCharacters, postRaid, previewRaid } from "../services/raids.js";
@@ -142,6 +143,33 @@ router.post("/adjustments", requireOrigin, (req: AuthRequest, res) => {
   if (!text(reason, 500)) return invalid(res, "Enter the reason for this adjustment.");
   if (typeof entryKey !== "string" || !/^[0-9a-f-]{36}$/i.test(entryKey)) return invalid(res);
   return send(res, () => postAdjustment({ ...adjustment, reason: reason.trim(), entryKey }, req.userId!));
+});
+
+function decayFrom(body: unknown): DecaySettings | null {
+  const { enabled, graceDays, amount, intervalDays } = (body ?? {}) as Record<string, unknown>;
+  const days = (value: unknown, max: number): value is number =>
+    Number.isSafeInteger(value) && (value as number) >= 1 && (value as number) <= max;
+  if (typeof enabled !== "boolean" || !days(graceDays, 3650) || !days(intervalDays, 365) ||
+      typeof amount !== "string" || !/^\d{1,6}(\.\d{1,4})?$/.test(amount) || !Number(amount)) {
+    return null;
+  }
+  return { enabled, graceDays, amount, intervalDays };
+}
+
+const badDecay = "Enter whole days of at least 1 and a DKP amount above 0.";
+
+router.get("/decay", (_req, res) => send(res, async () => ({ decay: await getDecay() })));
+
+router.post("/decay/preview", requireOrigin, (req, res) => {
+  const settings = decayFrom(req.body);
+  if (!settings) return invalid(res, badDecay);
+  return send(res, () => previewDecay(settings));
+});
+
+router.post("/decay", requireOrigin, (req: AuthRequest, res) => {
+  const settings = decayFrom(req.body);
+  if (!settings) return invalid(res, badDecay);
+  return send(res, () => saveDecay(settings, req.userId!));
 });
 
 router.post("/site", requireOrigin, (req: AuthRequest, res) => {

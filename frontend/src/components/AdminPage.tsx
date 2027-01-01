@@ -3,6 +3,7 @@ import { button, field, get, send } from "../api";
 import { characterHref } from "./MemberSnapshot";
 import { LinkedMembers, type LinkedMember } from "./LinkedMembers";
 import { SiteSettings, type Site } from "./SiteSettings";
+import { DecaySettings } from "./DecaySettings";
 
 interface MainChange {
   id: string;
@@ -155,6 +156,8 @@ export function AdminPage({ mainNames, site, onChange }: {
         members={members}
         onUnlink={(discordId, name) => run(() => send("/auth/admin/unlink", { discordId, name }))}
       />
+
+      <DecaySettings onChange={onChange} />
 
       <SiteSettings site={site} onChange={onChange} />
     </div>

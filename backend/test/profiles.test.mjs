@@ -302,6 +302,25 @@ STR: +7<span class="herosta">+3</span>  DEX: +5<br><a href="/x">Stun &amp; Snap<
     assert.equal((await dkp()).Aaa, "0.00");
     await assert.rejects(adjustments.previewAdjustment({ ...percent, memberIds: [999999] }), /member list has changed/);
 
+    // Decay starts after the grace period, repeats once per interval and stops at zero.
+    const decay = await import("../dist/services/decay.js");
+    await adjustments.postAdjustment(
+      { memberIds: [rich.id], mode: "amount", value: "30", reason: "Seed", entryKey: upload([]).uploadKey }, "admin");
+    const DAY = 86_400;
+    const last = Number((await history.getCharacterHistory("Aaa", 1)).raids[0].raidedAt);
+    const settings = { enabled: true, graceDays: 90, amount: "20", intervalDays: 7 };
+    await decay.saveDecay(settings, "admin", last + 89 * DAY);
+    const after = async (days) => {
+      await decay.runDecay(last + days * DAY);
+      return (await dkp()).Aaa;
+    };
+    assert.equal(await after(89), "30.00");
+    assert.equal(await after(90), "10.00");
+    assert.equal(await after(96), "10.00");
+    assert.equal(await after(97), "0.00");
+    await decay.saveDecay({ ...settings, enabled: false }, "admin");
+    assert.equal(await decay.runDecay(last + 200 * DAY), 0);
+
     const site = await import("../dist/services/site.js");
     await db.siteSetting.deleteMany();
     assert.equal((await site.getSite()).guildName, "Echoes in Eternity");

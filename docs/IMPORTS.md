@@ -126,6 +126,9 @@ fixed amount each or a percentage of their current DKP (zero and negative
 balances are skipped by percentages). The reason appears on each character page.
 There is no delete; post an opposite adjustment to correct a mistake.
 
+**Admin → DKP decay** is off by default. When on, the backend checks at startup,
+hourly and on save, and posts "Inactivity decay" adjustments to members whose
+pool has not raided for the set number of days.
 
 Admins can delete a raid from its page, which removes its attendance and DKP.
 A raid with loot or adjustments cannot be deleted. A copy of each deleted raid,

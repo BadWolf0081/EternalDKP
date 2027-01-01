@@ -8,6 +8,7 @@ import historyRoutes from "./routes/history.js";
 import siteRoutes from "./routes/site.js";
 import adminRoutes from "./routes/admin.js";
 import bot from "./services/bot.js";
+import { scheduleDecay } from "./services/decay.js";
 import { upgradeDatabase } from "./services/schema.js";
 
 const app = express();
@@ -57,6 +58,8 @@ try {
   console.error("❌ Database upgrade failed:", error instanceof Error ? error.message : error);
   process.exit(1);
 }
+
+scheduleDecay();
 
 app.listen(PORT, async () => {
   config.logConfig();

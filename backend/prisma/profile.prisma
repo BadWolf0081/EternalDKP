@@ -183,6 +183,16 @@ model SiteSetting {
   updatedAt  DateTime @updatedAt @db.DateTime(3)
 }
 
+model DecaySetting {
+  id           Int      @id
+  enabled      Boolean  @default(false)
+  graceDays    Int
+  amount       Decimal  @db.Decimal(18, 4)
+  intervalDays Int
+  updatedBy    String   @db.VarChar(32)
+  updatedAt    DateTime @default(now()) @updatedAt @db.DateTime(3)
+}
+
 model DkpAdjustment {
   id          Int     @id @default(autoincrement())
   characterId Int
