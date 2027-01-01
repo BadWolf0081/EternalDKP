@@ -348,8 +348,8 @@ cors_origins=http://localhost:5173,http://192.168.1.100:5173,http://your-ip:5173
 ## 🔗 API Endpoints
 
 **Standings:**
-- `GET /api/standings` - Public DKP standings
-- `GET /api/history/{raids,raids/:id,items,events,characters/:name}` - Public raid history
+- `GET /api/standings` - DKP standings (names and current DKP only when not logged in)
+- `GET /api/history/{raids,raids/:id,items,events,characters/:name}` - Raid history (login required)
 
 **Health:**
 - `GET /health` - System status

@@ -2,9 +2,9 @@
 
 ## Starting standings from EQdkp Plus
 
-Standings are **public**: anyone who can reach the site can read character
-names, DKP and attendance without logging in. Characters do not need a
-registered user.
+Visitors who are not logged in see only the names and current DKP of active
+members. Attendance, character details, history and inactive members require
+Discord login. Characters do not need a registered user.
 
 ### From an EQdkp Plus backup (recommended)
 
@@ -81,8 +81,6 @@ loaded, standings are calculated from this history on each request (the
 `StandingsCharacter` values and snapshot file are then ignored), with
 attendance counted back from today: 30, 60 and 90 days, and since a
 character's first raid. Events that EQdkp excludes from attendance are not
-counted. The Raids, Items, Events and character pages are public, like the
-standings. Where the backup lists an attendee twice on one raid, EQdkp pays it
 twice; the extra amount is imported as a labelled adjustment.
 
 Once raids have been uploaded or deleted, or loot entered or removed, on this

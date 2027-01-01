@@ -60,6 +60,18 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
   }
 };
 
+/** For routes that show less to visitors instead of refusing them. */
+export const isSignedIn = async (req: Request): Promise<boolean> => {
+  const sessionId = req.cookies?.sessionId;
+  if (typeof sessionId !== "string" || !sessionId) return false;
+  try {
+    return Boolean(await sessions.find(sessionId));
+  } catch (error) {
+    console.error("Session storage error:", error instanceof Error ? error.message : error);
+    return false;
+  }
+};
+
 export const requireOrigin = (req: Request, res: Response, next: NextFunction) => {
   if (req.get("origin") !== appOrigin) {
     res.status(403).json({ error: "Invalid request origin" });

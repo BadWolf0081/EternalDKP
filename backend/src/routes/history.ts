@@ -1,8 +1,11 @@
 import { Router, type Response } from "express";
 import { getCharacterHistory, getRaid, listEvents, listItems, listRaids } from "../services/history.js";
 import { getItemDetail } from "../services/items.js";
+import { getItemDetail, getItemIcon } from "../services/items.js";
+import { requireAuth } from "./auth.js";
 
 const router = Router();
+router.use(requireAuth);
 
 const id = (value: unknown) => (typeof value === "string" && /^[1-9]\d{0,8}$/.test(value) ? Number(value) : null);
 const pageOf = (value: unknown) => (value === undefined ? 1 : id(value));
@@ -19,7 +22,6 @@ async function send(res: Response, load: () => Promise<object | null>) {
   }
 }
 
-// Intentionally public, like the standings.
 router.get("/raids", (req, res) => {
   const page = pageOf(req.query.page);
   const event = req.query.event === undefined ? undefined : id(req.query.event);

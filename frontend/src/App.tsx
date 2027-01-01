@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import "./index.css";
 import { MemberSnapshot } from "./components/MemberSnapshot";
+import { PublicStandings } from "./components/PublicStandings";
 import { AddItem } from "./components/AddItem";
 import { EventList, ItemList, RaidDetail, RaidList } from "./components/History";
 import { ProfilePage } from "./components/ProfilePage";
@@ -134,6 +135,9 @@ export default function App() {
     try {
       await fetch("/auth/logout", { method: "POST", credentials: "same-origin" });
       setAuthUser(null);
+      // Drop the member view before fetching the public one.
+      setStandings(null);
+      await loadStandings();
     } catch (error) {
       console.error("Logout failed:", error);
     }
@@ -176,9 +180,31 @@ export default function App() {
     );
   };
 
-  const links = [["#", "Standings"], ["#raids", "Raids"], ["#items", "Items"], ["#events", "Events"]];
-  if (authUser) links.push(["#profile", "My characters"]);
+  const links = [["#", "Standings"]];
+  if (authUser) {
+    links.push(["#raids", "Raids"], ["#items", "Items"], ["#events", "Events"], ["#profile", "My characters"]);
+  }
   if (authUser?.isAdmin) links.push(["#admin", "Admin"]);
+
+  const standingsPage = standingsError ? (
+    <p role="alert" className="text-red-200">{standingsError}</p>
+  ) : standings ? (
+    <MemberSnapshot
+      members={standings.members}
+      updatedAt={standings.updatedAt}
+      selectedName={selectedName}
+      isAdmin={authUser?.isAdmin}
+      onChange={loadStandings}
+    />
+  ) : (
+    <p>Loading standings...</p>
+  );
+
+  const visitorPage = () => {
+    if (authLoading) return <p>Loading...</p>;
+    if (hash && hash !== "#") return <p>Log in with Discord to see this.</p>;
+    return standings ? <PublicStandings members={standings.members} /> : standingsPage;
+  };
 
   return (
     <div className="min-h-screen bg-neutral-900 text-white">
@@ -227,19 +253,7 @@ export default function App() {
         )}
         {accountError && <p role="alert" className="text-sm text-red-300">{accountError}</p>}
 
-        {accountPage() ?? historyPage(hash, authUser?.isAdmin) ?? (standingsError ? (
-          <p role="alert" className="text-red-200">{standingsError}</p>
-        ) : standings ? (
-          <MemberSnapshot
-            members={standings.members}
-            updatedAt={standings.updatedAt}
-            selectedName={selectedName}
-            isAdmin={authUser?.isAdmin}
-            onChange={loadStandings}
-          />
-        ) : (
-          <p>Loading standings...</p>
-        ))}
+        {authUser ? accountPage() ?? historyPage(hash, authUser.isAdmin) ?? standingsPage : visitorPage()}
       </main>
     </div>
   );

@@ -21,6 +21,7 @@ process.env.STANDINGS_SNAPSHOT_PATH = snapshotPath;
 const { default: router } = await import("../dist/routes/auth.js");
 const { default: adminRouter } = await import("../dist/routes/admin.js");
 const { default: standingsRouter } = await import("../dist/routes/standings.js");
+const { default: historyRouter } = await import("../dist/routes/history.js");
 const { default: discord } = await import("../dist/services/discord.js");
 const { default: config } = await import("../dist/config.js");
 const { default: profiles, db } = await import("../dist/services/profiles.js");
@@ -45,6 +46,7 @@ app.use(express.json(), cookieParser());
 app.use("/auth", router);
 app.use("/auth/admin", adminRouter);
 app.use("/api/standings", standingsRouter);
+app.use("/api/history", historyRouter);
 
 discord.exchangeCodeForToken = async (code, redirectUri) => {
   assert.equal(code, "test-code");
@@ -122,7 +124,12 @@ test("Discord login validates state, creates a session, and protects profile mut
   await t.test("authenticates, saves a profile, and logs out", async () => {
     const standings = await request("/api/standings");
     assert.equal(standings.status, 200);
-    assert.deepEqual((await standings.json()).members.map((member) => member.name), ["ExampleMage"]);
+    const visitor = (await standings.json()).members;
+    assert.deepEqual(visitor.map((member) => member.name), ["ExampleMage"]);
+    assert.deepEqual(Object.keys(visitor[0]), ["id", "name", "dkp"]);
+    for (const path of ["raids", "items", "events", "characters/ExampleMage", "item/icon?name=x"]) {
+      assert.equal((await request(`/api/history/${path}`)).status, 401);
+    }
     config.get().standings.snapshotPath = join(temporaryDirectory, "missing.tsv");
     assert.equal((await request("/api/standings")).status, 503);
     config.get().standings.snapshotPath = snapshotPath;
