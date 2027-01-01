@@ -34,6 +34,7 @@ async function store(tx: Prisma.TransactionClient, discordId: string, mainCharac
   const data = { mainCharacter, alts: JSON.stringify(alts) };
   await tx.characterProfile.upsert({ where: { discordId }, create: { discordId, ...data }, update: data });
   await tx.characterProfileRevision.create({ data: { discordId, ...data } });
+  await tx.discordUser.updateMany({ where: { discordId }, data: { mainCharacter, alts: alts.join(", ") } });
 }
 
 const profiles = {

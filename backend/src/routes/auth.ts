@@ -13,20 +13,11 @@ import crypto from "crypto";
 import config from "../config.js";
 import discordService from "../services/discord.js";
 import profiles, { ProfileError } from "../services/profiles.js";
+import sessions, { SESSION_LIFETIME_MS, type UserData } from "../services/sessions.js";
 
 const router = Router();
 
-// Simple session storage (replace with database later)
-interface UserData {
-  discordId: string;
-  displayName: string;
-  email: string;
-  avatar: string | null;
-}
-
-const sessions = new Map<string, { userId: string; userData: UserData; createdAt: number }>();
 const pendingStates = new Map<string, { browserToken: string; expiresAt: number }>();
-const sessionLifetime = 7 * 24 * 60 * 60 * 1000;
 const stateLifetime = 10 * 60 * 1000;
 const appOrigin = config.get().server.appOrigin;
 const redirectUri = `${appOrigin}/auth/discord/callback`;
@@ -45,25 +36,28 @@ export interface AuthRequest extends Request {
 }
 
 // Middleware to check session
-export const requireAuth = (req: AuthRequest, res: Response, next: NextFunction) => {
+export const requireAuth = async (req: AuthRequest, res: Response, next: NextFunction) => {
   const sessionId = req.cookies?.sessionId;
 
-  if (!sessionId) {
+  if (typeof sessionId !== "string" || !sessionId) {
     res.status(401).json({ error: "Not authenticated" });
     return;
   }
 
-  const session = sessions.get(sessionId);
-  if (!session || Date.now() - session.createdAt >= sessionLifetime) {
-    sessions.delete(sessionId);
-    res.status(401).json({ error: "Session expired" });
-    return;
+  try {
+    const user = await sessions.find(sessionId);
+    if (!user) {
+      res.status(401).json({ error: "Session expired" });
+      return;
+    }
+    req.userId = user.discordId;
+    req.user = user;
+    req.sessionId = sessionId;
+    next();
+  } catch (error) {
+    console.error("Session storage error:", error instanceof Error ? error.message : error);
+    res.status(503).json({ error: "Login is unavailable. Try again later." });
   }
-
-  req.userId = session.userId;
-  req.user = session.userData;
-  req.sessionId = sessionId;
-  next();
 };
 
 const requireOrigin = (req: Request, res: Response, next: NextFunction) => {
@@ -129,31 +123,23 @@ router.get("/discord/callback", async (req: AuthRequest, res: Response) => {
       return;
     }
 
-    // Create session
-    const sessionId = crypto.randomBytes(32).toString("hex");
-    const userData: UserData = {
+    if (typeof req.cookies?.sessionId === "string") {
+      await sessions.end(req.cookies.sessionId);
+    }
+    const sessionId = await sessions.login({
       discordId: discordUser.id,
+      username: discordUser.username,
       displayName: discordUser.global_name || discordUser.username,
-      email: discordUser.email,
       avatar: discordUser.avatar
         ? `https://cdn.discordapp.com/avatars/${discordUser.id}/${discordUser.avatar}.png`
         : null,
-    };
-
-    if (typeof req.cookies?.sessionId === "string") {
-      sessions.delete(req.cookies.sessionId);
-    }
-    sessions.set(sessionId, {
-      userId: discordUser.id,
-      userData,
-      createdAt: Date.now(),
     });
 
     // Set session cookie
     res.cookie("sessionId", sessionId, {
       httpOnly: true,
       secure: secureCookie,
-      maxAge: sessionLifetime,
+      maxAge: SESSION_LIFETIME_MS,
       sameSite: "lax",
     });
 
@@ -304,11 +290,17 @@ router.get("/me", requireAuth, async (req: AuthRequest, res: Response) => {
  * POST /auth/logout
  * Logout and invalidate session
  */
-router.post("/logout", requireOrigin, (req: AuthRequest, res: Response) => {
+router.post("/logout", requireOrigin, async (req: AuthRequest, res: Response) => {
   const sessionId = req.cookies?.sessionId;
 
-  if (sessionId) {
-    sessions.delete(sessionId);
+  if (typeof sessionId === "string") {
+    try {
+      await sessions.end(sessionId);
+    } catch (error) {
+      console.error("Session storage error:", error instanceof Error ? error.message : error);
+      res.status(503).json({ error: "Could not log out. Try again later." });
+      return;
+    }
   }
 
   res.clearCookie("sessionId");

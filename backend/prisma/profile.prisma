@@ -42,6 +42,25 @@ model SchemaVersion {
   appliedAt DateTime @default(now()) @db.DateTime(3)
 }
 
+model DiscordUser {
+  discordId     String   @id @db.VarChar(32)
+  username      String   @db.VarChar(64)
+  displayName   String   @db.VarChar(128)
+  mainCharacter String?  @db.VarChar(64)
+  alts          String?  @db.Text
+  firstLoginAt  DateTime @default(now()) @db.DateTime(3)
+  lastLoginAt   DateTime @db.DateTime(3)
+}
+
+model LoginSession {
+  tokenHash String   @id @db.Char(64)
+  discordId String   @db.VarChar(32)
+  userData  String   @db.Text
+  expiresAt DateTime @db.DateTime(3)
+
+  @@index([expiresAt])
+}
+
 // Imported start values. Filled by the SQL file from `import:standings`.
 model StandingsCharacter {
   position     Int      @id

@@ -8,7 +8,6 @@ import { hasCharacter, type SnapshotMember } from "./memberSnapshot";
 interface AuthUser extends AccountUser {
   discordId: string;
   displayName: string;
-  email: string;
   avatar: string | null;
 }
 

@@ -22,7 +22,15 @@ const { default: router } = await import("../dist/routes/auth.js");
 const { default: standingsRouter } = await import("../dist/routes/standings.js");
 const { default: discord } = await import("../dist/services/discord.js");
 const { default: config } = await import("../dist/config.js");
-const { default: profiles } = await import("../dist/services/profiles.js");
+const { default: profiles, db } = await import("../dist/services/profiles.js");
+const { default: sessions } = await import("../dist/services/sessions.js");
+
+// Never read whatever database config.ini points at.
+db.standingsCharacter.findMany = async () => [];
+const active = new Map();
+sessions.login = async (user) => { active.set("test-session", user); return "test-session"; };
+sessions.find = async (token) => active.get(token) ?? null;
+sessions.end = async (token) => { active.delete(token); };
 
 let saved = null;
 profiles.get = async () => ({ mainCharacter: saved?.main ?? null, alts: saved?.alts ?? [], pendingMain: null });

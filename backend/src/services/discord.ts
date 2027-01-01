@@ -39,7 +39,7 @@ export class DiscordMemberNotFoundError extends Error {}
 
 export class DiscordService {
   private static readonly DISCORD_API = "https://discord.com/api/v10";
-  private static readonly SCOPES = ["identify", "email", "guilds"];
+  private static readonly SCOPES = ["identify", "guilds"];
 
   private cfg = config.get();
 

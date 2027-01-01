@@ -4,7 +4,6 @@ interface ProfileCreationProps {
   user: {
     discordId: string;
     displayName: string;
-    email: string;
     avatar: string | null;
   };
   onProfileComplete: (profile: { mainCharacter: string; alts: string[] }) => void;
@@ -87,7 +86,6 @@ export function ProfileCreation({ user, onProfileComplete }: ProfileCreationProp
             <div>
               <p className="text-sm text-slate-400">Discord Account</p>
               <p className="text-2xl font-bold">{user.displayName}</p>
-              <p className="text-sm text-slate-400">{user.email}</p>
             </div>
           </div>
         </div>
