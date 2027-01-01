@@ -166,6 +166,16 @@ model LootRemoval {
   @@id([itemId, removedAt])
 }
 
+model SiteSetting {
+  id         Int      @id
+  guildName  String   @db.VarChar(64)
+  serverName String   @db.VarChar(64)
+  banner     Bytes?   @db.MediumBlob
+  bannerType String?  @db.VarChar(32)
+  updatedBy  String   @db.VarChar(32)
+  updatedAt  DateTime @updatedAt @db.DateTime(3)
+}
+
 model DkpAdjustment {
   id          Int     @id @default(autoincrement())
   characterId Int

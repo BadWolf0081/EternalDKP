@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { button, field, get, send } from "../api";
 import { characterHref } from "./MemberSnapshot";
 import { LinkedMembers, type LinkedMember } from "./LinkedMembers";
+import { SiteSettings, type Site } from "./SiteSettings";
 
 interface MainChange {
   id: string;
@@ -40,7 +41,9 @@ const Decision = ({ onDecide }: { onDecide: (approve: boolean) => void }) => (
 
 const character = (name: string) => <a href={characterHref(name)} className="text-sky-400 hover:underline">{name}</a>;
 
-export function AdminPage({ mainNames, onChange }: { mainNames: string[]; onChange: () => Promise<void> }) {
+export function AdminPage({ mainNames, site, onChange }: {
+  mainNames: string[]; site: Site; onChange: () => Promise<void>;
+}) {
   const [changes, setChanges] = useState<MainChange[]>([]);
   const [altRequests, setAltRequests] = useState<AltRequest[]>([]);
   const [newCharacters, setNewCharacters] = useState<NewCharacter[]>([]);
@@ -147,6 +150,8 @@ export function AdminPage({ mainNames, onChange }: { mainNames: string[]; onChan
         members={members}
         onUnlink={(discordId, name) => run(() => send("/auth/admin/unlink", { discordId, name }))}
       />
+
+      <SiteSettings site={site} onChange={onChange} />
     </div>
   );
 }

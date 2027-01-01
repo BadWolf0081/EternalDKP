@@ -2,6 +2,7 @@ import { Router, type Response } from "express";
 import { addLoot, DISCOUNTS, listRemovedLoot, lootOptions, removeLoot, restoreLoot } from "../services/loot.js";
 import profiles, { ProfileError } from "../services/profiles.js";
 import { decideCharacter, deleteRaid, listNewCharacters, postRaid, previewRaid } from "../services/raids.js";
+import { saveBanner, saveNames } from "../services/site.js";
 import { requireAdmin, requireAuth, requireOrigin, type AuthRequest } from "./auth.js";
 
 const router = Router();
@@ -112,6 +113,18 @@ router.post("/items/:id/restore", requireOrigin, (req: AuthRequest, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id)) return invalid(res);
   return send(res, () => restoreLoot(id, req.userId!));
+});
+
+router.post("/site", requireOrigin, (req: AuthRequest, res) => {
+  const { guildName, serverName } = req.body ?? {};
+  if (!text(guildName, 64) || !text(serverName, 64)) return invalid(res, "Enter a guild name and a server name.");
+  return send(res, () => saveNames(guildName.trim(), serverName.trim(), req.userId!));
+});
+
+router.post("/site/banner", requireOrigin, (req: AuthRequest, res) => {
+  const { image } = req.body ?? {};
+  if (image !== null && typeof image !== "string") return invalid(res);
+  return send(res, () => saveBanner(image, req.userId!));
 });
 
 export default router;

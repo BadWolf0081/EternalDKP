@@ -5,6 +5,7 @@ import config, { type ConfigManager } from "./config.js";
 import authRoutes from "./routes/auth.js";
 import standingsRoutes from "./routes/standings.js";
 import historyRoutes from "./routes/history.js";
+import siteRoutes from "./routes/site.js";
 import adminRoutes from "./routes/admin.js";
 import bot from "./services/bot.js";
 import { upgradeDatabase } from "./services/schema.js";
@@ -15,6 +16,8 @@ const PORT = cfg.server.port;
 
 // Middleware
 app.use(cors({ origin: cfg.api.corsOrigins, credentials: true }));
+// A banner upload is larger than the default body limit.
+app.use("/auth/admin/site/banner", express.json({ limit: "1.5mb" }));
 app.use(express.json());
 app.use(cookieParser());
 
@@ -23,6 +26,7 @@ app.use("/auth", authRoutes);
 app.use("/auth/admin", adminRoutes);
 app.use("/api/standings", standingsRoutes);
 app.use("/api/history", historyRoutes);
+app.use("/api/site", siteRoutes);
 
 // Health check
 app.get("/health", (req: Request, res: Response) => {

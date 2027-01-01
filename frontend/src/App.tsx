@@ -6,6 +6,7 @@ import { EventList, ItemList, RaidDetail, RaidList } from "./components/History"
 import { ProfilePage } from "./components/ProfilePage";
 import { AdminPage } from "./components/AdminPage";
 import { RaidUpload } from "./components/RaidUpload";
+import type { Site } from "./components/SiteSettings";
 import type { AccountUser } from "./api";
 import { hasCharacter, type SnapshotMember } from "./memberSnapshot";
 
@@ -58,6 +59,23 @@ export default function App() {
   const [standingsError, setStandingsError] = useState<string | null>(null);
   const [selectedName, setSelectedName] = useState(selectedCharacter);
   const [accountError, setAccountError] = useState<string | null>(null);
+  const [site, setSite] = useState<Site | null>(null);
+
+  const loadSite = async () => {
+    try {
+      const response = await fetch("/api/site");
+      if (!response.ok) throw new Error("Site settings are unavailable.");
+      const data: Site = await response.json();
+      setSite(data);
+      document.title = `${data.guildName} DKP`;
+    } catch (error) {
+      console.error("Failed to load site settings:", error);
+    }
+  };
+
+  useEffect(() => {
+    void loadSite();
+  }, []);
 
   const loadUser = async () => {
     try {
@@ -148,7 +166,14 @@ export default function App() {
     // The server enforces admin access; this only avoids showing a page that cannot work.
     if (!authUser?.isAdmin) return authLoading ? <p>Loading...</p> : <p>Admins only.</p>;
     if (hash === "#admin/raid-upload") return <RaidUpload />;
-    return <AdminPage mainNames={standings?.members.map((m) => m.name) ?? []} onChange={refresh} />;
+    if (!site) return <p>Loading...</p>;
+    return (
+      <AdminPage
+        mainNames={standings?.members.map((m) => m.name) ?? []}
+        site={site}
+        onChange={async () => { await Promise.all([refresh(), loadSite()]); }}
+      />
+    );
   };
 
   const links = [["#", "Standings"], ["#raids", "Raids"], ["#items", "Items"], ["#events", "Events"]];
@@ -158,23 +183,28 @@ export default function App() {
   return (
     <div className="min-h-screen bg-neutral-900 text-white">
       <header className="bg-neutral-950">
-        <div className="flex min-h-[3rem] items-center justify-end gap-3 px-4 py-2">
-          {!authLoading && (authUser ? (
-            <div className="flex items-center gap-3 text-sm">
-              <a href="#profile" className="hover:underline">{authUser.displayName}</a>
-              <button type="button" onClick={handleLogout} className="rounded bg-slate-700 px-3 py-2 hover:bg-slate-600">
-                Logout
-              </button>
+        <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-4">
+            {site?.bannerUrl && <img src={site.bannerUrl} alt="" className="max-h-24 max-w-full" />}
+            <div>
+              <p className="font-serif text-3xl font-bold italic">{site?.guildName}</p>
+              <p className="text-sm text-neutral-400">{site?.serverName}</p>
             </div>
-          ) : (
-            <a href="/auth/discord/start" className="rounded bg-indigo-600 px-4 py-2 text-sm font-semibold hover:bg-indigo-700">
-              Log in with Discord
-            </a>
-          ))}
-        </div>
-        <div className="px-6 py-4">
-          <p className="font-serif text-3xl font-bold italic">Echoes in Eternity</p>
-          <p className="text-sm text-neutral-400">Povar</p>
+          </div>
+          <div className="ml-auto">
+            {!authLoading && (authUser ? (
+              <div className="flex items-center gap-3 text-sm">
+                <a href="#profile" className="hover:underline">{authUser.displayName}</a>
+                <button type="button" onClick={handleLogout} className="rounded bg-slate-700 px-3 py-2 hover:bg-slate-600">
+                  Logout
+                </button>
+              </div>
+            ) : (
+              <a href="/auth/discord/start" className="rounded bg-indigo-600 px-4 py-2 text-sm font-semibold hover:bg-indigo-700">
+                Log in with Discord
+              </a>
+            ))}
+          </div>
         </div>
         <nav aria-label="Main" className="flex gap-5 bg-neutral-700 px-6 py-2 text-sm">
           {links.map(([href, label]) => (

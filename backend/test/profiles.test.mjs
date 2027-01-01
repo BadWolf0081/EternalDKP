@@ -282,5 +282,16 @@ STR: +7<span class="herosta">+3</span>  DEX: +5<br><a href="/x">Stun &amp; Snap<
     await loot.removeLoot(added.itemId, "admin");
 
     await assert.rejects(reload(), /constraint/i);
+
+    const site = await import("../dist/services/site.js");
+    await db.siteSetting.deleteMany();
+    assert.equal((await site.getSite()).guildName, "Echoes in Eternity");
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
+    await site.saveBanner(`data:image/png;base64,${png.toString("base64")}`, "admin");
+    await site.saveNames("Guild", "Server", "admin");
+    assert.deepEqual(await site.getBanner(), { bytes: png, type: "image/png" });
+    await assert.rejects(site.saveBanner("data:image/png;base64,PHN2Zz4=", "admin"), /PNG, JPEG or WebP/);
+    await site.saveBanner(null, "admin");
+    assert.deepEqual(await site.getSite(), { guildName: "Guild", serverName: "Server", bannerUrl: null });
   });
 });
