@@ -185,6 +185,13 @@ test("shared-pool character links and main-change approval", { skip: !url && "TE
     assert.equal((await dkp()).Bad, undefined);
     await assert.rejects(raids.postRaid(upload(["Not a name"]), "admin"), /not a raid dump row/);
 
+    // A withdrawn request can be made again; there is nothing left to withdraw or approve.
+    await profiles.save(member, "Aaa", ["Newalt"], "Member");
+    await profiles.requestMainChange(member, "Member", "Newalt");
+    await profiles.withdrawMainChange(member);
+    assert.equal((await profiles.get(member)).pendingMain, null);
+    await assert.rejects(profiles.withdrawMainChange(member), /no longer pending/);
+
     await assert.rejects(reload(), /constraint/i);
     assert.equal((await dkp()).Zed, "2.40");
   });

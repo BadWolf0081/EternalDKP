@@ -174,6 +174,14 @@ const profiles = {
     }
   },
 
+  async withdrawMainChange(discordId: string): Promise<void> {
+    const { count } = await db.mainChangeRequest.updateMany({
+      where: { pendingKey: discordId },
+      data: { status: "CANCELLED", pendingKey: null },
+    });
+    if (count !== 1) throw new ProfileError("That request is no longer pending.");
+  },
+
   listPending() {
     return db.mainChangeRequest.findMany({
       where: { status: "PENDING" },

@@ -45,7 +45,15 @@ export function ProfilePage({ user, sharedDkp, poolNames, onChange }: Props) {
             {character(name)}
             <span className="text-neutral-400">{index === 0 ? "Main" : "Alt"}</span>
             {index > 0 && !user.pendingMain && (
-              <button type="button" className={button} onClick={() => run(() => send("/auth/main-change", { toMain: name }))}>
+              <button
+                type="button"
+                className={button}
+                onClick={() => {
+                  if (window.confirm(`Ask an admin to make ${name} your main instead of ${mainCharacter}?`)) {
+                    void run(() => send("/auth/main-change", { toMain: name }));
+                  }
+                }}
+              >
                 Request as main
               </button>
             )}
@@ -65,7 +73,16 @@ export function ProfilePage({ user, sharedDkp, poolNames, onChange }: Props) {
         ))}
       </ul>
       {user.pendingMain && (
-        <p className="mt-2 text-sm text-yellow-300">Waiting for admin approval to make {user.pendingMain} your main.</p>
+        <p className="mt-2 flex flex-wrap items-center gap-3 text-sm text-yellow-300">
+          Waiting for admin approval to make {user.pendingMain} your main.
+          <button
+            type="button"
+            className={`${button} text-white`}
+            onClick={() => run(() => send("/auth/main-change/withdraw", {}))}
+          >
+            Withdraw request
+          </button>
+        </p>
       )}
       <form
         className="mt-3 flex gap-2"

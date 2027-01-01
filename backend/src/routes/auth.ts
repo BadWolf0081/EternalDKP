@@ -253,6 +253,15 @@ router.post("/main-change", requireOrigin, requireAuth, async (req: AuthRequest,
   }
 });
 
+router.post("/main-change/withdraw", requireOrigin, requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    await profiles.withdrawMainChange(req.userId!);
+    res.json({ success: true, user: await currentUser(req) });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+
 router.get("/admin/main-changes", requireAuth, requireAdmin, async (_req, res: Response) => {
   try {
     res.set("Cache-Control", "no-store").json({ requests: await profiles.listPending() });
