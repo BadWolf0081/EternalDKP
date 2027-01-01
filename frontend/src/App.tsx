@@ -3,7 +3,7 @@ import "./index.css";
 import { MemberSnapshot } from "./components/MemberSnapshot";
 import { PublicStandings } from "./components/PublicStandings";
 import { AddItem } from "./components/AddItem";
-import { EventList, ItemList, RaidDetail, RaidList } from "./components/History";
+import { ItemList, RaidDetail, RaidList } from "./components/History";
 import { Permissions } from "./components/Permissions";
 import { LootImport } from "./components/LootImport";
 import { ProfilePage } from "./components/ProfilePage";
@@ -50,11 +50,10 @@ function historyPage(hash: string, permissions: string[]) {
       ? <AddItem key={lootRaid} raidId={lootRaid} />
       : <LootImport key={lootRaid} raidId={lootRaid} canAddCharacters={permissions.includes("characters")} />;
   }
-  const [, page, id] = /^#(raids|raid|items|events)(?:\/(\d+))?$/.exec(hash) ?? [];
+  const [, page, id] = /^#(raids|raid|items)(?:\/(\d+))?$/.exec(hash) ?? [];
   if (page === "raids") return <RaidList key={id ?? "all"} eventId={id} permissions={permissions} />;
   if (page === "raid" && id) return <RaidDetail key={id} id={id} permissions={permissions} />;
   if (page === "items") return <ItemList />;
-  if (page === "events") return <EventList />;
   return null;
 }
 
@@ -197,7 +196,7 @@ export default function App() {
 
   const links = [["#", "Standings"]];
   if (authUser) {
-    links.push(["#raids", "Raids"], ["#items", "Items"], ["#events", "Events"], ["#profile", "My characters"]);
+    links.push(["#raids", "Raids"], ["#items", "Items"]);
   }
   if (authUser?.permissions.length) links.push(["#admin", "Admin"]);
 

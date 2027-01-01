@@ -301,27 +301,6 @@ export function ItemList() {
   );
 }
 
-export function EventList() {
-  const { data, error } = useApi<{
-    events: { id: number; name: string; value: string; noAttendance: boolean; raids: number; lastRaid: number | null }[];
-  }>("/api/history/events");
-  if (!data) return <Status error={error} />;
-  return (
-    <section>
-      <Title>Events</Title>
-      <Table
-        caption="Events"
-        headers={["Event", "DKP", "Raids", "Last raid", "Attendance"]}
-        rows={data.events.map((event) => [
-          <a href={`#raids/${event.id}`} className={link}>{event.name}</a>,
-          event.value, event.raids, event.lastRaid ? day(event.lastRaid) : "—",
-          event.noAttendance ? "Not counted" : "Counted",
-        ])}
-      />
-    </section>
-  );
-}
-
 export function CharacterHistory({ name, isAdmin, onChange }: {
   name: string; isAdmin?: boolean; onChange: () => void;
 }) {
