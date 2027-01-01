@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { send } from "../api";
+import { ClassIcon } from "./ClassIcon";
 import { ItemName } from "./ItemName";
 import { characterHref } from "./MemberSnapshot";
 
@@ -237,6 +238,7 @@ export function RaidDetail({ id, isAdmin }: { id: string; isAdmin?: boolean }) {
       <ul className="flex flex-wrap gap-2 text-sm">
         {attendees.map((a) => (
           <li key={a.name} className="rounded bg-neutral-800 px-2 py-1" title={a.className ?? undefined}>
+            <ClassIcon name={a.className} />
             {characterLink(a.name)}
           </li>
         ))}

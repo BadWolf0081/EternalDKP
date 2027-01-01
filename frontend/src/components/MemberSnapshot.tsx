@@ -7,6 +7,7 @@ import {
   type SnapshotSortDirection,
   type SnapshotSortField,
 } from "../memberSnapshot";
+import { ClassIcon } from "./ClassIcon";
 import { CharacterHistory } from "./History";
 import { ItemName } from "./ItemName";
 
@@ -91,7 +92,10 @@ export function MemberSnapshot({ members, updatedAt, selectedName, isAdmin, onCh
             ].map(([label, value]) => (
               <div key={String(label)} className="rounded bg-neutral-800 p-4">
                 <dt className="text-sm text-neutral-400">{label}</dt>
-                <dd className="mt-1 text-xl font-semibold tabular-nums">{value ?? "—"}</dd>
+                <dd className="mt-1 text-xl font-semibold tabular-nums">
+                  {label === "Class" && <ClassIcon name={member.className} />}
+                  {value ?? "—"}
+                </dd>
               </div>
             ))}
           </dl>
@@ -186,7 +190,10 @@ export function MemberSnapshot({ members, updatedAt, selectedName, isAdmin, onCh
                   {member.attendance}
                 </td>
                 <td className="px-3 py-2">{member.rank ?? "—"}</td>
-                <td className={`px-3 py-2 ${classColor(member.className)}`}>{member.className ?? "—"}</td>
+                <td className={`px-3 py-2 ${classColor(member.className)}`}>
+                  <ClassIcon name={member.className} />
+                  {member.className ?? "—"}
+                </td>
                 <td className="px-3 py-2 tabular-nums">{member.lastRaid ?? "—"}</td>
                 <td className="px-3 py-2">{member.lastItem ? <ItemName name={member.lastItem} /> : "—"}</td>
                 <td className="px-3 py-2 tabular-nums">{member.lastItemDate ?? "—"}</td>
