@@ -11,7 +11,7 @@ export interface Profile {
 export class ProfileError extends Error {}
 
 const url = new URL(config.getDatabaseUrl());
-const db = new PrismaClient({
+export const db = new PrismaClient({
   adapter: new PrismaMariaDb({
     host: url.hostname,
     port: Number(url.port || 3306),

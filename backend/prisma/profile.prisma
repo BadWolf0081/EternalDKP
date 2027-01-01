@@ -36,6 +36,23 @@ model CharacterClaim {
   @@index([discordId])
 }
 
+// Imported start values. Filled by the SQL file from `import:standings`.
+model StandingsCharacter {
+  position     Int      @id
+  name         String   @db.VarChar(64)
+  dkp          Decimal  @db.Decimal(18, 4)
+  attendance   String   @db.VarChar(24)
+  guildRank    String?  @db.VarChar(64)
+  className    String?  @db.VarChar(32)
+  lastRaid     String?  @db.VarChar(8)
+  lastItem     String?  @db.VarChar(255)
+  lastItemDate String?  @db.VarChar(8)
+  type         String?  @db.VarChar(8)
+  alts         String?  @db.Text
+  inactive     Boolean  @default(false)
+  importedAt   DateTime @db.DateTime(3)
+}
+
 model MainChangeRequest {
   id          String    @id @default(uuid()) @db.Char(36)
   discordId   String    @db.VarChar(32)

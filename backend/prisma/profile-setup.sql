@@ -41,3 +41,20 @@ CREATE TABLE IF NOT EXISTS `MainChangeRequest` (
     UNIQUE INDEX `MainChangeRequest_pendingKey_key`(`pendingKey`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `StandingsCharacter` (
+    `position` INTEGER NOT NULL,
+    `name` VARCHAR(64) NOT NULL,
+    `dkp` DECIMAL(18, 4) NOT NULL,
+    `attendance` VARCHAR(24) NOT NULL,
+    `guildRank` VARCHAR(64) NULL,
+    `className` VARCHAR(32) NULL,
+    `lastRaid` VARCHAR(8) NULL,
+    `lastItem` VARCHAR(255) NULL,
+    `lastItemDate` VARCHAR(8) NULL,
+    `type` VARCHAR(8) NULL,
+    `alts` TEXT NULL,
+    `inactive` BOOLEAN NOT NULL DEFAULT false,
+    `importedAt` DATETIME(3) NOT NULL,
+    PRIMARY KEY (`position`)
+) DEFAULT CHARACTER SET utf8mb4;

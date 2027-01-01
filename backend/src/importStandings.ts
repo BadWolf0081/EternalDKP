@@ -5,6 +5,7 @@ import { createInterface } from "node:readline";
 import config from "./config.js";
 import { convertEqdkpBackup } from "./services/eqdkp.js";
 import { parseMemberSnapshot } from "./services/standings.js";
+import { standingsSql } from "./services/standingsSql.js";
 
 async function main() {
   const source = process.argv[2];
@@ -32,7 +33,10 @@ async function main() {
   }
   await writeFile(`${target}.tmp`, text, "utf8");
   await rename(`${target}.tmp`, target);
+  const sqlFile = path.join(path.dirname(target), "standings.sql");
+  await writeFile(sqlFile, standingsSql(members, new Date()), "utf8");
   console.log(`Imported ${members.length} characters into ${target}`);
+  console.log(`To load them into MariaDB, run: mariadb -u <user> -p <database> < ${sqlFile}`);
 }
 
 main().catch((error) => {

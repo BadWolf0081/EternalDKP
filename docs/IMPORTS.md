@@ -27,6 +27,19 @@ The backup holds private account data. Never commit it; delete server copies
 after importing. Alternatively, import on another machine and copy only
 `data/standings.tsv` to the server.
 
+### Loading into MariaDB
+
+Every import also writes `data/standings.sql`. Run it against the site's
+database:
+
+```sh
+mariadb -u <user> -p <database> < data/standings.sql
+```
+
+It creates the `StandingsCharacter` table if needed and replaces its contents.
+When that table has rows, the site shows them instead of the snapshot file, so
+later imports need the SQL run again.
+
 ### From pasted rows
 
 1. On the old site's points page, copy the member rows and save them as a UTF-8
