@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { send } from "../api";
 import { characterHref } from "./MemberSnapshot";
 
 interface Raid {
@@ -133,7 +134,7 @@ const AdjustmentTable = ({ adjustments }: { adjustments: Adjustment[] }) => (
 const Title = ({ children }: { children: React.ReactNode }) =>
   <h2 className="mb-3 border-b border-neutral-700 pb-1 text-2xl">{children}</h2>;
 
-export function RaidList({ eventId }: { eventId?: string }) {
+export function RaidList({ eventId, isAdmin }: { eventId?: string; isAdmin?: boolean }) {
   const [page, setPage] = useState(1);
   const { data, error } = useApi<{ raids: Raid[]; total: number; pageSize: number; event: string | null }>(
     `/api/history/raids?page=${page}${eventId ? `&event=${eventId}` : ""}`,
@@ -142,25 +143,63 @@ export function RaidList({ eventId }: { eventId?: string }) {
   return (
     <section>
       <Title>{data.event ? `Raids: ${data.event}` : "Raids"}</Title>
+      {isAdmin && (
+        <a href="#admin/raid-upload" className="mb-3 inline-block rounded bg-blue-600 px-4 py-2 text-sm font-semibold hover:bg-blue-700">
+          New raid
+        </a>
+      )}
       <RaidTable raids={data.raids} />
       <Pager page={page} total={data.total} pageSize={data.pageSize} onPage={setPage} />
     </section>
   );
 }
 
-export function RaidDetail({ id }: { id: string }) {
+export function RaidDetail({ id, isAdmin }: { id: string; isAdmin?: boolean }) {
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const { data, error } = useApi<{
     raid: Raid;
     attendees: { name: string; className: string | null }[];
     items: Item[];
     adjustments: Adjustment[];
+    deletable: boolean;
   }>(`/api/history/raids/${encodeURIComponent(id)}`);
   if (!data) return <Status error={error} />;
-  const { raid, attendees, items, adjustments } = data;
+  const { raid, attendees, items, adjustments, deletable } = data;
+
+  const remove = async () => {
+    const question = `Delete ${raid.event ?? "this raid"} on ${day(raid.raidedAt)}? ` +
+      `Its ${attendees.length} attendees lose the attendance and DKP from it. This cannot be undone on the site.`;
+    if (!window.confirm(question)) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await send(`/auth/admin/raids/${raid.id}/delete`, {});
+      window.location.hash = "#raids";
+    } catch (err) {
+      setDeleteError((err as Error).message);
+      setDeleting(false);
+    }
+  };
+
   return (
     <section className="space-y-4">
       <Title>{raid.event ?? "Unknown event"} — {day(raid.raidedAt)}</Title>
       <p className="text-sm text-neutral-300">{raid.value} DKP{raid.note ? ` • ${raid.note}` : ""}</p>
+      {isAdmin && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <button
+            type="button"
+            disabled={!deletable || deleting}
+            onClick={remove}
+            className="rounded bg-red-700 px-3 py-1 hover:bg-red-600 disabled:opacity-40"
+          >
+            Delete raid
+          </button>
+          {!deletable && <span className="text-neutral-400">Raids with loot or adjustments cannot be deleted.</span>}
+          {deleteError && <span role="alert" className="text-red-300">{deleteError}</span>}
+        </div>
+      )}
       <h3 className="text-xl">Attendees ({attendees.length})</h3>
       <ul className="flex flex-wrap gap-2 text-sm">
         {attendees.map((a) => (

@@ -7,9 +7,9 @@
 ## Phase Gates
 
 **Progress (2027-01-01):** EQdkp Plus history import, public raid, loot, event
-and character history pages, raid dump uploads and admin approvals are done.
-Next: officer entry of loot and adjustments and voiding a mistaken raid, so the
-old site can be retired.
+and character history pages, raid dump uploads, raid deletion and admin
+approvals are done. Next: officer entry of loot and adjustments, so the old site
+can be retired.
 
 Each phase has entry criteria (deliverables from previous phase) and exit criteria (working features).
 

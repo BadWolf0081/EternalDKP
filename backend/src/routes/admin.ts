@@ -1,6 +1,6 @@
 import { Router, type Response } from "express";
 import profiles, { ProfileError } from "../services/profiles.js";
-import { decideCharacter, listNewCharacters, postRaid, previewRaid } from "../services/raids.js";
+import { decideCharacter, deleteRaid, listNewCharacters, postRaid, previewRaid } from "../services/raids.js";
 import { requireAdmin, requireAuth, requireOrigin, type AuthRequest } from "./auth.js";
 
 const router = Router();
@@ -68,6 +68,12 @@ router.post("/raids", requireOrigin, (req: AuthRequest, res) => {
       allowDuplicate: allowDuplicate === true,
     }, req.userId!),
   }));
+});
+
+router.post("/raids/:id/delete", requireOrigin, (req: AuthRequest, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id)) return invalid(res);
+  return send(res, () => deleteRaid(id, req.userId!));
 });
 
 export default router;

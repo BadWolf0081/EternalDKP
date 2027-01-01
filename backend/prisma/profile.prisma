@@ -170,6 +170,15 @@ model AltLinkRequest {
   decidedAt     DateTime? @db.DateTime(3)
 }
 
+model RaidDeletion {
+  raidId    Int
+  snapshot  String   @db.LongText
+  deletedBy String   @db.VarChar(32)
+  deletedAt DateTime @default(now()) @db.DateTime(3)
+
+  @@id([raidId, deletedAt])
+}
+
 model CharacterDecision {
   id          String   @id @default(uuid()) @db.Char(36)
   characterId Int

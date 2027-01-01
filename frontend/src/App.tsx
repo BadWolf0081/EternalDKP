@@ -36,10 +36,10 @@ function selectedCharacter(): string | null {
   }
 }
 
-function historyPage(hash: string) {
+function historyPage(hash: string, isAdmin?: boolean) {
   const [, page, id] = /^#(raids|raid|items|events)(?:\/(\d+))?$/.exec(hash) ?? [];
-  if (page === "raids") return <RaidList key={id ?? "all"} eventId={id} />;
-  if (page === "raid" && id) return <RaidDetail id={id} />;
+  if (page === "raids") return <RaidList key={id ?? "all"} eventId={id} isAdmin={isAdmin} />;
+  if (page === "raid" && id) return <RaidDetail key={id} id={id} isAdmin={isAdmin} />;
   if (page === "items") return <ItemList />;
   if (page === "events") return <EventList />;
   return null;
@@ -193,7 +193,7 @@ export default function App() {
         )}
         {accountError && <p role="alert" className="text-sm text-red-300">{accountError}</p>}
 
-        {accountPage() ?? historyPage(hash) ?? (standingsError ? (
+        {accountPage() ?? historyPage(hash, authUser?.isAdmin) ?? (standingsError ? (
           <p role="alert" className="text-red-200">{standingsError}</p>
         ) : standings ? (
           <MemberSnapshot members={standings.members} updatedAt={standings.updatedAt} selectedName={selectedName} />

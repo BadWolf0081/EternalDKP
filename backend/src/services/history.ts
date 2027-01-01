@@ -203,7 +203,11 @@ export async function getRaid(id: number) {
     db.$queryRaw<ItemRow[]>`${itemColumns} WHERE i.raidId = ${id} ORDER BY i.id`,
     db.$queryRaw<AdjustmentRow[]>`${adjustmentColumns} WHERE a.raidId = ${id} ORDER BY a.id`,
   ]);
-  return { raid: toRaid(raid), attendees, items: items.map(toItem), adjustments: adjustments.map(toAdjustment) };
+  const deletable = !items.length
+    && !(await db.dkpAdjustment.count({ where: { raidId: id, createdBy: null } }));
+  return {
+    raid: toRaid(raid), attendees, items: items.map(toItem), adjustments: adjustments.map(toAdjustment), deletable,
+  };
 }
 
 /** Searches item or buyer names, newest first. */

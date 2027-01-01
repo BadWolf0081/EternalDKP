@@ -192,7 +192,20 @@ test("shared-pool character links and main-change approval", { skip: !url && "TE
     assert.equal((await profiles.get(member)).pendingMain, null);
     await assert.rejects(profiles.withdrawMainChange(member), /no longer pending/);
 
+    // Deleting a raid takes back its DKP, including DKP released on approval; loot blocks it.
+    const paidRaid = (await db.dkpAdjustment.findFirst({ where: { createdBy: { not: null } } })).raidId;
+    assert.equal((await history.getRaid(paidRaid)).deletable, true);
+    const total = async () => Object.values(await dkp()).reduce((sum, value) => sum + Number(value), 0).toFixed(2);
+    const before = await total();
+    // This raid paid Aaa at upload and Zed on approval.
+    await raids.deleteRaid(paidRaid, "admin");
+    assert.equal(await total(), (Number(before) - 4.8).toFixed(2));
+    assert.equal((await dkp()).Zed, "0.00");
+    assert.equal(await history.getRaid(paidRaid), null);
+    assert.equal(await db.raidDeletion.count({ where: { raidId: paidRaid, deletedBy: "admin" } }), 1);
+    await assert.rejects(raids.deleteRaid(paidRaid, "admin"), /no longer exists/);
+    await assert.rejects(raids.deleteRaid(10, "admin"), /loot or adjustments/);
+
     await assert.rejects(reload(), /constraint/i);
-    assert.equal((await dkp()).Zed, "2.40");
   });
 });

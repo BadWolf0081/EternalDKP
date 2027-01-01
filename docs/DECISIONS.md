@@ -25,6 +25,7 @@
 | D021 | Confirmed | 2027-01-01 | Import the full EQdkp Plus history (raids, attendance, loot, adjustments) and derive DKP and attendance from it; aim to match EQdkp Plus features. History pages are public like the standings. | Owner request. | docs/IMPORTS.md |
 | D022 | Confirmed | 2027-01-01 | Admins post raids by uploading a raid dump. A pool earns a raid's DKP once, paid to its main, including when only an alt attended. | Owner rule; alts never receive DKP themselves. | docs/IMPORTS.md |
 | D023 | Confirmed | 2027-01-01 | An unknown name in a dump is added with 0 DKP and needs admin approval before it receives DKP. Adding an alt that has its own history also needs admin approval. | Owner rule; prevents new alts earning DKP. | docs/IMPORTS.md |
+| D024 | Confirmed | 2027-01-01 | Admins may delete a raid, which removes its attendance and DKP, unless it has loot or adjustments. A copy of the deleted raid is kept. | Owner rule. | docs/IMPORTS.md |
 
 **How to Add Decisions**:
 1. Assign ID: continue from last (e.g., D016)

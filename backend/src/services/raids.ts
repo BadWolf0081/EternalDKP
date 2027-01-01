@@ -157,6 +157,31 @@ export async function postRaid(upload: RaidUpload, adminId: string): Promise<num
   }, { isolationLevel: "Serializable", timeout: 20_000 });
 }
 
+/**
+ * Removes a raid, its attendance and the DKP it paid, keeping a copy. Refused while loot or
+ * manual adjustments are recorded on it.
+ */
+export async function deleteRaid(id: number, adminId: string): Promise<void> {
+  await db.$transaction(async (tx) => {
+    const raid = await tx.raid.findUnique({ where: { id } });
+    if (!raid) throw new ProfileError("That raid no longer exists.");
+    const items = await tx.lootItem.count({ where: { raidId: id } });
+    // Adjustments with createdBy are raid DKP released on approval, so they go with the raid.
+    const manual = await tx.dkpAdjustment.count({ where: { raidId: id, createdBy: null } });
+    if (items || manual) {
+      throw new ProfileError("This raid has loot or adjustments recorded on it, so it cannot be deleted.");
+    }
+    const attendees = await tx.raidAttendee.findMany({ where: { raidId: id } });
+    const released = await tx.dkpAdjustment.findMany({ where: { raidId: id } });
+    await tx.raidDeletion.create({
+      data: { raidId: id, deletedBy: adminId, snapshot: JSON.stringify({ raid, attendees, released }) },
+    });
+    await tx.dkpAdjustment.deleteMany({ where: { raidId: id } });
+    await tx.raidAttendee.deleteMany({ where: { raidId: id } });
+    await tx.raid.delete({ where: { id } });
+  }, { isolationLevel: "Serializable", timeout: 20_000 });
+}
+
 export async function listNewCharacters() {
   const roster = await loadRoster(db);
   return roster.characters

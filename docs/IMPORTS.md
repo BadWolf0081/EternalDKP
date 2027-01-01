@@ -85,8 +85,8 @@ counted. The Raids, Items, Events and character pages are public, like the
 standings. Where the backup lists an attendee twice on one raid, EQdkp pays it
 twice; the extra amount is imported as a labelled adjustment.
 
-Once raids have been uploaded on this site, the script stops with a
-`HistoryImportGuard` constraint error instead of destroying them. Always use a
+Once raids have been uploaded or deleted on this site, the script stops with a
+`HistoryImportGuard` constraint error instead of undoing that. Always use a
 newly generated `history.sql`; older copies do not have this protection.
 
 ## Raid dump uploads
@@ -108,8 +108,11 @@ its last DKP value. The page previews the result before posting.
 - Retrying a submission does not post it twice, and the same raid name and
   attendees within 12 hours is refused unless marked as a separate raid.
 
-Loot and manual adjustments cannot yet be entered, and an uploaded raid cannot
-yet be voided from the site.
+Loot and manual adjustments cannot yet be entered.
+
+Admins can delete a raid from its page, which removes its attendance and DKP.
+A raid with loot or adjustments cannot be deleted. A copy of each deleted raid,
+with who deleted it, is kept in `RaidDeletion`.
 
 ## Database versions and character links
 
