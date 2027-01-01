@@ -25,7 +25,7 @@ test("shared-pool character links and main-change approval", { skip: !url && "TE
   assert.deepEqual(await linked(), { username: "name", mainCharacter: null, alts: null });
 
   await profiles.save(user, main, [alt, alt.toUpperCase()]);
-  assert.deepEqual(await profiles.get(user), { mainCharacter: main, alts: [alt.toUpperCase()], pendingMain: null });
+  assert.deepEqual(await profiles.get(user), { mainCharacter: main, alts: [alt.toUpperCase()], pendingMain: null, pendingAlts: [] });
   await profiles.save(user, main, [alt, extra]);
 
   await assert.rejects(profiles.save(user, alt, [main]), /admin approval/);
@@ -47,7 +47,7 @@ test("shared-pool character links and main-change approval", { skip: !url && "TE
     profiles.decide(second.id, "admin", true),
   ]);
   assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
-  assert.deepEqual(await profiles.get(user), { mainCharacter: alt, alts: [extra, main], pendingMain: null });
+  assert.deepEqual(await profiles.get(user), { mainCharacter: alt, alts: [extra, main], pendingMain: null, pendingAlts: [] });
 
   await profiles.requestMainChange(user, "User", extra);
   await profiles.save(user, alt, [main]);
@@ -63,7 +63,7 @@ test("shared-pool character links and main-change approval", { skip: !url && "TE
   await assert.rejects(profiles.unlink(user, "Stranger", "admin"), /not linked/);
   await profiles.requestMainChange(user, "User", main);
   await profiles.unlink(user, main.toUpperCase(), "admin");
-  assert.deepEqual(await profiles.get(user), { mainCharacter: alt, alts: [], pendingMain: null });
+  assert.deepEqual(await profiles.get(user), { mainCharacter: alt, alts: [], pendingMain: null, pendingAlts: [] });
   await profiles.save(other, main, []);
 
   await profiles.unlink(user, alt, "admin");
@@ -74,6 +74,7 @@ test("shared-pool character links and main-change approval", { skip: !url && "TE
   await profiles.save(user, extra, []);
   assert.equal((await profiles.get(user)).mainCharacter, extra);
 
+  let reload;
   await t.test("derives pooled DKP and attendance from imported history", async () => {
     const { historySql } = await import("../dist/services/historySql.js");
     const history = await import("../dist/services/history.js");
@@ -97,10 +98,14 @@ test("shared-pool character links and main-change approval", { skip: !url && "TE
         adjustment_id: "1", member_id: "1", raid_id: "0", adjustment_value: "-1", adjustment_reason: "fix", adjustment_date: ago(1),
       }],
     });
-    // The pool may use a different connection per statement, so leave out the transaction wrapper.
-    for (const statement of sql.replace(/^\s*--.*$/gm, "").split(/;\s*$/m)) {
-      if (statement.trim() && !/^\s*(SET|START|COMMIT)/.test(statement)) await db.$executeRawUnsafe(statement);
-    }
+    const load = async () => {
+      // The pool may use a different connection per statement, so leave out the transaction wrapper.
+      for (const statement of sql.replace(/^\s*--.*$/gm, "").split(/;\s*$/m)) {
+        if (statement.trim() && !/^\s*(SET|START|COMMIT)/.test(statement)) await db.$executeRawUnsafe(statement);
+      }
+    };
+    await load();
+    reload = load;
 
     const { members } = await history.readHistoryStandings(now);
     assert.deepEqual(members.map((m) => [m.name, m.dkp, m.attendance, m.alts]), [
@@ -118,5 +123,69 @@ test("shared-pool character links and main-change approval", { skip: !url && "TE
     assert.equal(detail.raid.note, "It's\\here");
     assert.equal(detail.attendees.length, 2);
     assert.equal((await history.listEvents()).events.length, 2);
+  });
+
+  await t.test("raid uploads pay each pool's main once and hold unapproved characters", async () => {
+    const raids = await import("../dist/services/raids.js");
+    const history = await import("../dist/services/history.js");
+    const dkp = async () => Object.fromEntries((await history.readHistoryStandings()).members.map((m) => [m.name, m.dkp]));
+    const dump = (...names) => names.map((name, i) => `0\t${name}\t130\tRogue\t${i ? "" : "Raid Leader"}\t`).join("\r\n");
+    const now = Math.floor(Date.now() / 1000);
+    let posted = 0;
+    const upload = (names, extraFields = {}) => ({
+      dump: dump(...names), eventName: "Raid", value: "2.4", raidedAt: now - ++posted * 100_000, note: null,
+      uploadKey: `00000000-0000-4000-8000-${String(posted).padStart(12, "0")}`, allowDuplicate: false, ...extraFields,
+    });
+    const pending = async (name) => (await raids.listNewCharacters()).find((c) => c.name === name);
+    await db.characterClaim.deleteMany();
+    await db.characterProfile.updateMany({ data: { mainCharacter: "", alts: "[]" } });
+
+    // An alt with its own DKP only joins the pool once an admin agrees.
+    const member = "m" + run;
+    await assert.rejects(profiles.save(member, "Bbb", []), /alt of Aaa/);
+    await profiles.save(member, "Aaa", ["Ccc", "Newalt"], "Member");
+    assert.deepEqual((await profiles.get(member)).pendingAlts, ["Ccc"]);
+    await assert.rejects(profiles.save("thief" + run, "Ccc", []), /another member/);
+    assert.equal((await dkp()).Ccc, "0.20");
+    const [request] = await profiles.listAltRequests();
+    await profiles.decideAlt(request.id, "admin", true);
+    await assert.rejects(profiles.decideAlt(request.id, "admin", true), /no longer pending/);
+    assert.deepEqual(await dkp(), { Aaa: "0.35" });
+    await profiles.unlink(member, "Ccc", "admin");
+    assert.deepEqual(await dkp(), { Ccc: "0.20", Aaa: "0.15" });
+
+    // Only an alt present: the main is paid. Main and alt present: paid once.
+    await raids.postRaid(upload(["Bbb"]), "admin");
+    const both = upload(["Aaa", "Bbb", "Newalt", "Zed"]);
+    assert.deepEqual((await raids.previewRaid(both.dump)).map((a) => [a.name, a.status, a.isNew]), [
+      ["Aaa", "main", false], ["Bbb", "alt", false], ["Newalt", "alt", true], ["Zed", "pending", true],
+    ]);
+    assert.equal(await pending("Zed"), undefined, "a preview must not save anything");
+    const first = await raids.postRaid(both, "admin");
+    assert.equal(await raids.postRaid(both, "admin"), first);
+    await assert.rejects(raids.postRaid({ ...both, uploadKey: upload([]).uploadKey }, "admin"), /already posted/);
+    assert.deepEqual(await dkp(), { Aaa: "4.95", Ccc: "0.20", Zed: "0.00" });
+    await raids.postRaid(upload(["Newalt"]), "admin");
+    assert.equal((await dkp()).Aaa, "7.35");
+
+    const zed = await pending("Zed");
+    await raids.decideCharacter(zed.id, { action: "main" }, "admin");
+    await assert.rejects(raids.decideCharacter(zed.id, { action: "main" }, "admin"), /no longer waiting/);
+    assert.equal((await dkp()).Zed, "2.40");
+
+    // Marked as an alt: held DKP goes to the main, but not for a raid the main was already paid for.
+    await raids.postRaid(upload(["Yan", "Ccc"]), "admin");
+    await raids.postRaid(upload(["Yan"]), "admin");
+    await raids.decideCharacter((await pending("Yan")).id, { action: "alt", altOf: "Ccc" }, "admin");
+    assert.equal((await dkp()).Ccc, "5.00");
+
+    await raids.postRaid(upload(["Bad"]), "admin");
+    await raids.decideCharacter((await pending("Bad")).id, { action: "reject" }, "admin");
+    await raids.postRaid(upload(["Bad"]), "admin");
+    assert.equal((await dkp()).Bad, undefined);
+    await assert.rejects(raids.postRaid(upload(["Not a name"]), "admin"), /not a raid dump row/);
+
+    await assert.rejects(reload(), /constraint/i);
+    assert.equal((await dkp()).Zed, "2.40");
   });
 });

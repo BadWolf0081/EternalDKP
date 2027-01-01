@@ -96,6 +96,7 @@ model RosterCharacter {
   guildRank String? @db.VarChar(64)
   poolId    Int
   active    Boolean @default(true)
+  status    String  @default("ACTIVE") @db.VarChar(8)
 
   @@index([name])
   @@index([poolId])
@@ -109,11 +110,13 @@ model RaidEvent {
 }
 
 model Raid {
-  id       Int     @id @default(autoincrement())
-  eventId  Int
-  raidedAt Int
-  note     String? @db.Text
-  value    Decimal @db.Decimal(18, 4)
+  id        Int     @id @default(autoincrement())
+  eventId   Int
+  raidedAt  Int
+  note      String? @db.Text
+  value     Decimal @db.Decimal(18, 4)
+  createdBy String? @db.VarChar(32)
+  uploadKey String? @unique @db.Char(36)
 
   @@index([raidedAt])
   @@index([eventId])
@@ -122,6 +125,8 @@ model Raid {
 model RaidAttendee {
   raidId      Int
   characterId Int
+  dkp         Decimal? @db.Decimal(18, 4)
+  dkpTo       Int?
 
   @@id([raidId, characterId])
   @@index([characterId])
@@ -147,9 +152,31 @@ model DkpAdjustment {
   value       Decimal @db.Decimal(18, 4)
   reason      String? @db.Text
   adjustedAt  Int
+  createdBy   String? @db.VarChar(32)
 
   @@index([characterId])
   @@index([raidId])
+}
+
+model AltLinkRequest {
+  id            String    @id @default(uuid()) @db.Char(36)
+  discordId     String    @db.VarChar(32)
+  displayName   String    @db.VarChar(128)
+  characterName String    @db.VarChar(64)
+  status        String    @default("PENDING") @db.VarChar(16)
+  pendingKey    String?   @unique @db.VarChar(64)
+  requestedAt   DateTime  @default(now()) @db.DateTime(3)
+  decidedBy     String?   @db.VarChar(32)
+  decidedAt     DateTime? @db.DateTime(3)
+}
+
+model CharacterDecision {
+  id          String   @id @default(uuid()) @db.Char(36)
+  characterId Int
+  decision    String   @db.VarChar(8)
+  altOf       Int?
+  decidedBy   String   @db.VarChar(32)
+  decidedAt   DateTime @default(now()) @db.DateTime(3)
 }
 
 model MainChangeRequest {

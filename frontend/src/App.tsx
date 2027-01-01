@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from "react";
 import "./index.css";
-import { ProfileCreation } from "./components/ProfileCreation";
 import { MemberSnapshot } from "./components/MemberSnapshot";
 import { EventList, ItemList, RaidDetail, RaidList } from "./components/History";
-import { AccountPanel, type AccountUser } from "./components/AccountPanel";
+import { ProfilePage } from "./components/ProfilePage";
+import { AdminPage } from "./components/AdminPage";
+import { RaidUpload } from "./components/RaidUpload";
+import type { AccountUser } from "./api";
 import { hasCharacter, type SnapshotMember } from "./memberSnapshot";
 
 interface AuthUser extends AccountUser {
@@ -50,7 +52,6 @@ export default function App() {
   const [standings, setStandings] = useState<Standings | null>(null);
   const [standingsError, setStandingsError] = useState<string | null>(null);
   const [selectedName, setSelectedName] = useState(selectedCharacter);
-  const [linking, setLinking] = useState(false);
   const [accountError, setAccountError] = useState<string | null>(null);
 
   const loadUser = async () => {
@@ -65,6 +66,21 @@ export default function App() {
     }
   };
 
+  const loadStandings = async () => {
+    try {
+      const response = await fetch("/api/standings");
+      const data = await response.json();
+      if (!response.ok || !Array.isArray(data.members)) {
+        throw new Error(data.error || "Invalid standings response.");
+      }
+      setStandings(data);
+      setStandingsError(null);
+    } catch (error) {
+      console.error("Failed to load standings:", error);
+      setStandingsError("Standings are unavailable. Contact an officer.");
+    }
+  };
+
   useEffect(() => {
     const onHashChange = () => {
       setSelectedName(selectedCharacter());
@@ -72,36 +88,29 @@ export default function App() {
     };
     window.addEventListener("hashchange", onHashChange);
 
-    const loadStandings = async () => {
-      try {
-        const response = await fetch("/api/standings");
-        const data = await response.json();
-        if (!response.ok || !Array.isArray(data.members)) {
-          throw new Error(data.error || "Invalid standings response.");
-        }
-        setStandings(data);
-      } catch (error) {
-        console.error("Failed to load standings:", error);
-        setStandingsError("Standings are unavailable. Contact an officer.");
-      }
-    };
-
     // Login is optional, so an auth failure must not block the public standings.
     const checkAuth = async () => {
       await loadUser();
       setAuthLoading(false);
     };
 
-    void loadStandings();
     void checkAuth();
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
+
+  // Refetch on navigation so uploads and approvals show without a reload.
+  useEffect(() => {
+    void loadStandings();
+  }, [hash]);
+
+  const refresh = async () => {
+    await Promise.all([loadUser(), loadStandings()]);
+  };
 
   const handleLogout = async () => {
     try {
       await fetch("/auth/logout", { method: "POST", credentials: "same-origin" });
       setAuthUser(null);
-      setLinking(false);
     } catch (error) {
       console.error("Logout failed:", error);
     }
@@ -119,13 +128,36 @@ export default function App() {
   const poolRow = linkedRows.find((m) => hasCharacter(m, (name) => name === main))
     ?? (linkedRows.length === 1 ? linkedRows[0] : undefined);
 
+  const accountPage = () => {
+    if (hash === "#profile") {
+      if (!authUser) return authLoading ? <p>Loading...</p> : <p>Log in with Discord to see your characters.</p>;
+      return (
+        <ProfilePage
+          user={authUser}
+          sharedDkp={poolRow?.dkp}
+          poolNames={poolRow ? [poolRow.name, ...(poolRow.alts ?? [])] : []}
+          onChange={refresh}
+        />
+      );
+    }
+    if (hash !== "#admin" && hash !== "#admin/raid-upload") return null;
+    // The server enforces admin access; this only avoids showing a page that cannot work.
+    if (!authUser?.isAdmin) return authLoading ? <p>Loading...</p> : <p>Admins only.</p>;
+    if (hash === "#admin/raid-upload") return <RaidUpload />;
+    return <AdminPage mainNames={standings?.members.map((m) => m.name) ?? []} onChange={refresh} />;
+  };
+
+  const links = [["#", "Standings"], ["#raids", "Raids"], ["#items", "Items"], ["#events", "Events"]];
+  if (authUser) links.push(["#profile", "My characters"]);
+  if (authUser?.isAdmin) links.push(["#admin", "Admin"]);
+
   return (
     <div className="min-h-screen bg-neutral-900 text-white">
       <header className="bg-neutral-950">
         <div className="flex min-h-[3rem] items-center justify-end gap-3 px-4 py-2">
           {!authLoading && (authUser ? (
             <div className="flex items-center gap-3 text-sm">
-              <span>{authUser.displayName}</span>
+              <a href="#profile" className="hover:underline">{authUser.displayName}</a>
               <button type="button" onClick={handleLogout} className="rounded bg-slate-700 px-3 py-2 hover:bg-slate-600">
                 Logout
               </button>
@@ -141,7 +173,7 @@ export default function App() {
           <p className="text-sm text-neutral-400">Povar</p>
         </div>
         <nav aria-label="Main" className="flex gap-5 bg-neutral-700 px-6 py-2 text-sm">
-          {[["#", "Standings"], ["#raids", "Raids"], ["#items", "Items"], ["#events", "Events"]].map(([href, label]) => (
+          {links.map(([href, label]) => (
             <a key={href} href={href} className="hover:underline">{label}</a>
           ))}
         </nav>
@@ -154,24 +186,14 @@ export default function App() {
           </p>
         )}
 
-        {authUser && !authUser.mainCharacter && (linking ? (
-          <ProfileCreation
-            user={authUser}
-            onProfileComplete={() => {
-              setLinking(false);
-              void loadUser();
-            }}
-          />
-        ) : (
-          <button type="button" onClick={() => setLinking(true)} className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold hover:bg-blue-700">
+        {authUser && !authUser.mainCharacter && hash !== "#profile" && (
+          <a href="#profile" className="inline-block rounded bg-blue-600 px-4 py-2 text-sm font-semibold hover:bg-blue-700">
             Link your characters
-          </button>
-        ))}
-
-        {authUser && <AccountPanel user={authUser} sharedDkp={poolRow?.dkp} onChange={loadUser} />}
+          </a>
+        )}
         {accountError && <p role="alert" className="text-sm text-red-300">{accountError}</p>}
 
-        {historyPage(hash) ?? (standingsError ? (
+        {accountPage() ?? historyPage(hash) ?? (standingsError ? (
           <p role="alert" className="text-red-200">{standingsError}</p>
         ) : standings ? (
           <MemberSnapshot members={standings.members} updatedAt={standings.updatedAt} selectedName={selectedName} />

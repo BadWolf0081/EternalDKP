@@ -1,11 +1,14 @@
 import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 import config from "../config.js";
 import { Prisma, PrismaClient } from "../generated/profile/client.js";
+import { loadRoster, releaseHeldDkp } from "./roster.js";
 
 export interface Profile {
   mainCharacter: string | null;
   alts: string[];
   pendingMain: string | null;
+  /** Alts waiting for an admin because they already have their own DKP. */
+  pendingAlts: string[];
 }
 
 export class ProfileError extends Error {}
@@ -40,22 +43,35 @@ async function store(tx: Prisma.TransactionClient, discordId: string, mainCharac
   });
 }
 
+/** True when any character in this imported pool has attendance, loot or adjustments. */
+async function hasHistory(tx: Prisma.TransactionClient, poolId: number) {
+  const ids = (await tx.rosterCharacter.findMany({ where: { poolId }, select: { id: true } })).map((c) => c.id);
+  const where = { characterId: { in: ids } };
+  return Boolean(await tx.raidAttendee.findFirst({ where }) ?? await tx.lootItem.findFirst({ where })
+    ?? await tx.dkpAdjustment.findFirst({ where }));
+}
+
 const profiles = {
   async get(discordId: string): Promise<Profile> {
-    const [profile, pending] = await Promise.all([
+    const [profile, pending, alts] = await Promise.all([
       db.characterProfile.findUnique({ where: { discordId } }),
       db.mainChangeRequest.findUnique({ where: { pendingKey: discordId } }),
+      db.altLinkRequest.findMany({ where: { discordId, status: "PENDING" }, orderBy: { requestedAt: "asc" } }),
     ]);
     return {
       // An empty main means an admin unlinked everything; the row stays for its history.
       mainCharacter: profile?.mainCharacter || null,
       alts: profile ? JSON.parse(profile.alts) : [],
       pendingMain: pending?.toMain ?? null,
+      pendingAlts: alts.map((request) => request.characterName),
     };
   },
 
-  /** Links characters. The main is fixed after the first save; only an approval changes it. */
-  async save(discordId: string, mainCharacter: string, alts: string[]): Promise<void> {
+  /**
+   * Links characters. The main is fixed after the first save; only an approval changes it.
+   * A new alt that already has its own DKP waits for an admin before it shares the pool.
+   */
+  async save(discordId: string, mainCharacter: string, alts: string[], displayName = discordId): Promise<void> {
     const unique = [...new Map(alts.map((alt) => [key(alt), alt])).values()]
       .filter((alt) => key(alt) !== key(mainCharacter));
     try {
@@ -64,13 +80,39 @@ const profiles = {
         if (existing?.mainCharacter && key(existing.mainCharacter) !== key(mainCharacter)) {
           throw new ProfileError("Changing your main requires admin approval.");
         }
+        const roster = await loadRoster(tx);
+        const main = roster.find(mainCharacter);
+        const owner = main && main.poolId !== main.id ? roster.byId.get(main.poolId) : undefined;
+        if (!existing?.mainCharacter && owner) {
+          throw new ProfileError(
+            `${main!.name} is listed as an alt of ${owner.name}. Link ${owner.name} as your main, then request a change.`,
+          );
+        }
+
+        const linked = new Set((JSON.parse(existing?.alts ?? "[]") as string[]).map(key));
+        const immediate: string[] = [];
+        const waiting: string[] = [];
+        for (const name of unique) {
+          const alt = roster.find(name);
+          const separate = alt && !linked.has(key(name)) && alt.poolId !== main?.poolId && alt.poolId !== main?.id;
+          if (separate && await hasHistory(tx, alt.poolId)) waiting.push(alt.name);
+          else immediate.push(name);
+        }
+
+        const open = await tx.altLinkRequest.findMany({ where: { discordId, status: "PENDING" } });
+        const requested = new Set(open.map((request) => key(request.characterName)));
+        for (const characterName of waiting.filter((name) => !requested.has(key(name)))) {
+          await tx.altLinkRequest.create({
+            data: { discordId, displayName, characterName, pendingKey: key(characterName) },
+          });
+        }
+
         await tx.characterClaim.deleteMany({ where: { discordId } });
-        await tx.characterClaim.createMany({
-          data: [mainCharacter, ...unique].map((name) => ({ nameKey: key(name), discordId })),
-        });
-        await store(tx, discordId, mainCharacter, unique);
+        const claims = new Set([mainCharacter, ...immediate, ...waiting, ...requested].map(key));
+        await tx.characterClaim.createMany({ data: [...claims].map((nameKey) => ({ nameKey, discordId })) });
+        await store(tx, discordId, mainCharacter, immediate);
         await tx.mainChangeRequest.updateMany({
-          where: { pendingKey: discordId, toMain: { notIn: unique } },
+          where: { pendingKey: discordId, toMain: { notIn: immediate } },
           data: { status: "CANCELLED", pendingKey: null },
         });
       });
@@ -78,6 +120,42 @@ const profiles = {
       if (isDuplicate(error)) throw new ProfileError("One of those characters is linked to another member.");
       throw error;
     }
+  },
+
+  async listAltRequests() {
+    const requests = await db.altLinkRequest.findMany({
+      where: { status: "PENDING" },
+      orderBy: { requestedAt: "asc" },
+      select: { id: true, discordId: true, displayName: true, characterName: true },
+    });
+    const mains = await db.characterProfile.findMany({
+      where: { discordId: { in: requests.map((request) => request.discordId) } },
+      select: { discordId: true, mainCharacter: true },
+    });
+    const mainOf = new Map(mains.map((profile) => [profile.discordId, profile.mainCharacter]));
+    return requests.map((request) => ({ ...request, mainCharacter: mainOf.get(request.discordId) ?? "" }));
+  },
+
+  async decideAlt(id: string, adminId: string, approve: boolean): Promise<void> {
+    await transaction(async (tx) => {
+      const { count } = await tx.altLinkRequest.updateMany({
+        where: { id, status: "PENDING" },
+        data: { status: approve ? "APPROVED" : "REJECTED", decidedBy: adminId, decidedAt: new Date(), pendingKey: null },
+      });
+      if (count !== 1) throw new ProfileError("That request is no longer pending.");
+      const { discordId, characterName } = await tx.altLinkRequest.findUniqueOrThrow({ where: { id } });
+      if (!approve) {
+        await tx.characterClaim.deleteMany({ where: { discordId, nameKey: key(characterName) } });
+        return;
+      }
+      const profile = await tx.characterProfile.findUniqueOrThrow({ where: { discordId } });
+      await store(tx, discordId, profile.mainCharacter, [...JSON.parse(profile.alts), characterName]);
+      const alt = (await loadRoster(tx)).find(characterName);
+      if (alt) {
+        await tx.rosterCharacter.update({ where: { id: alt.id }, data: { status: "ACTIVE", active: true } });
+        await releaseHeldDkp(tx, alt.id, profile.mainCharacter, adminId);
+      }
+    });
   },
 
   async requestMainChange(discordId: string, displayName: string, toMain: string): Promise<void> {
@@ -154,6 +232,13 @@ const profiles = {
       const removed = wasMain ? [main, ...alts] : [found];
 
       await tx.characterClaim.deleteMany({ where: { discordId, nameKey: { in: removed.map(key) } } });
+      if (wasMain) {
+        await tx.characterClaim.deleteMany({ where: { discordId } });
+        await tx.altLinkRequest.updateMany({
+          where: { discordId, status: "PENDING" },
+          data: { status: "CANCELLED", pendingKey: null },
+        });
+      }
       await tx.characterUnlink.createMany({
         data: removed.map((characterName) => ({ discordId, characterName, unlinkedBy: adminId })),
       });

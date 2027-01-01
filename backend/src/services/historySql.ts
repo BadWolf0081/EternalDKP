@@ -1,7 +1,15 @@
 import { readFile } from "node:fs/promises";
 import { clean, formatUnits, memberIndex, units, type EqdkpTables } from "./eqdkp.js";
 
-const SCHEMA = new URL("../../prisma/schema-versions/004-raid-history.sql", import.meta.url);
+const SCHEMAS = ["004-raid-history.sql", "005-raid-uploads.sql"]
+  .map((file) => new URL(`../../prisma/schema-versions/${file}`, import.meta.url));
+
+// Reloading replaces every history table, so stop if that would destroy raids entered on this site.
+const GUARD = [
+  "CREATE OR REPLACE TABLE `HistoryImportGuard` (`raids_uploaded_on_this_site` INT CHECK (`raids_uploaded_on_this_site` = 0));",
+  "INSERT INTO `HistoryImportGuard` SELECT 1 FROM `Raid` WHERE `createdBy` IS NOT NULL LIMIT 1;",
+  "DROP TABLE `HistoryImportGuard`;",
+];
 
 const text = (value: string) => (value ? `'${value.replace(/\\/g, "\\\\").replace(/'/g, "''")}'` : "NULL");
 const amount = (value: string) => formatUnits(units(value));
@@ -73,7 +81,8 @@ export async function historySql(tables: EqdkpTables) {
 
   const sql = [
     "SET NAMES utf8mb4;",
-    (await readFile(SCHEMA, "utf8")).trim(),
+    ...await Promise.all(SCHEMAS.map(async (schema) => (await readFile(schema, "utf8")).trim())),
+    ...GUARD,
     "START TRANSACTION;",
     ...replace("RosterCharacter", ["id", "name", "className", "guildRank", "poolId", "active"], characters),
     ...replace("RaidEvent", ["id", "name", "value", "noAttendance"], events),

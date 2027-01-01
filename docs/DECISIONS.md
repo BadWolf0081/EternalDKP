@@ -23,6 +23,8 @@
 | D019 | Confirmed | 2027-01-01 | Mains and alts share one DKP pool. Changing which character is the main for DKP awarding requires approval from a holder of the configured Discord admin role. Admins may currently approve their own requests. | Owner rule. | docs/GUILD_RULES.md |
 | D020 | Confirmed | 2027-01-01 | The database schema is versioned: numbered SQL files are applied at backend startup and recorded in `SchemaVersion`. | Owner request; schema changes must not require re-imports. | docs/IMPORTS.md |
 | D021 | Confirmed | 2027-01-01 | Import the full EQdkp Plus history (raids, attendance, loot, adjustments) and derive DKP and attendance from it; aim to match EQdkp Plus features. History pages are public like the standings. | Owner request. | docs/IMPORTS.md |
+| D022 | Confirmed | 2027-01-01 | Admins post raids by uploading a raid dump. A pool earns a raid's DKP once, paid to its main, including when only an alt attended. | Owner rule; alts never receive DKP themselves. | docs/IMPORTS.md |
+| D023 | Confirmed | 2027-01-01 | An unknown name in a dump is added with 0 DKP and needs admin approval before it receives DKP. Adding an alt that has its own history also needs admin approval. | Owner rule; prevents new alts earning DKP. | docs/IMPORTS.md |
 
 **How to Add Decisions**:
 1. Assign ID: continue from last (e.g., D016)

@@ -85,8 +85,31 @@ counted. The Raids, Items, Events and character pages are public, like the
 standings. Where the backup lists an attendee twice on one raid, EQdkp pays it
 twice; the extra amount is imported as a labelled adjustment.
 
-New raids, loot and adjustments cannot yet be entered on this site, so to pick
-up changes made on the old site, import a newer backup.
+Once raids have been uploaded on this site, the script stops with a
+`HistoryImportGuard` constraint error instead of destroying them. Always use a
+newly generated `history.sql`; older copies do not have this protection.
+
+## Raid dump uploads
+
+Admins upload a raid dump from **Admin → Upload a raid dump**: a tab-separated
+file of group number, name, level, class and an optional flag such as
+`Raid Leader` (group and flag are ignored). Typing a previous raid name fills in
+its last DKP value. The page previews the result before posting.
+
+- Each DKP pool is paid once, to its main, even if only an alt attended or
+  several of its characters did.
+- A registered alt that is new to the roster is added without approval and only
+  its main is paid.
+- Any other unknown name is added with 0 DKP until an admin approves it as a
+  main (it then receives the DKP it was held), marks it as an alt (its main
+  receives the DKP unless already paid for that raid) or rejects it.
+- A member adding an alt that already has its own history needs admin approval
+  before the pools are shared. Unlinking the alt separates them again.
+- Retrying a submission does not post it twice, and the same raid name and
+  attendees within 12 hours is refused unless marked as a separate raid.
+
+Loot and manual adjustments cannot yet be entered, and an uploaded raid cannot
+yet be voided from the site.
 
 ## Database versions and character links
 

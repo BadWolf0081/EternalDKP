@@ -60,7 +60,7 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
   }
 };
 
-const requireOrigin = (req: Request, res: Response, next: NextFunction) => {
+export const requireOrigin = (req: Request, res: Response, next: NextFunction) => {
   if (req.get("origin") !== appOrigin) {
     res.status(403).json({ error: "Invalid request origin" });
     return;
@@ -166,7 +166,7 @@ const isAdmin = async (userId: string) => {
 };
 
 // Checked against Discord on every request, so removing the role takes effect immediately.
-const requireAdmin = async (req: AuthRequest, res: Response, next: NextFunction) => {
+export const requireAdmin = async (req: AuthRequest, res: Response, next: NextFunction) => {
   if (await isAdmin(req.userId!)) next();
   else res.status(403).json({ error: "Admin role required" });
 };
@@ -232,7 +232,7 @@ router.post("/profile", requireOrigin, requireAuth, async (req: AuthRequest, res
       }
     }
 
-    await profiles.save(req.userId!, mainCharacter, alts);
+    await profiles.save(req.userId!, mainCharacter, alts, req.user!.displayName);
     res.json({ success: true, user: await currentUser(req) });
   } catch (error) {
     fail(res, error);

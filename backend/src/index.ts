@@ -5,6 +5,7 @@ import config, { type ConfigManager } from "./config.js";
 import authRoutes from "./routes/auth.js";
 import standingsRoutes from "./routes/standings.js";
 import historyRoutes from "./routes/history.js";
+import adminRoutes from "./routes/admin.js";
 import bot from "./services/bot.js";
 import { upgradeDatabase } from "./services/schema.js";
 
@@ -19,6 +20,7 @@ app.use(cookieParser());
 
 // Auth routes
 app.use("/auth", authRoutes);
+app.use("/auth/admin", adminRoutes);
 app.use("/api/standings", standingsRoutes);
 app.use("/api/history", historyRoutes);
 

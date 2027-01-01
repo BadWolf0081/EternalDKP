@@ -1,0 +1,73 @@
+import { Router, type Response } from "express";
+import profiles, { ProfileError } from "../services/profiles.js";
+import { decideCharacter, listNewCharacters, postRaid, previewRaid } from "../services/raids.js";
+import { requireAdmin, requireAuth, requireOrigin, type AuthRequest } from "./auth.js";
+
+const router = Router();
+router.use(requireAuth, requireAdmin);
+
+async function send(res: Response, work: () => Promise<object | void>) {
+  try {
+    res.set("Cache-Control", "no-store").json((await work()) ?? { success: true });
+  } catch (error) {
+    if (error instanceof ProfileError) {
+      res.status(409).json({ error: error.message });
+      return;
+    }
+    console.error("Admin action failed:", error instanceof Error ? error.message : error);
+    res.status(503).json({ error: "That did not save. Try again." });
+  }
+}
+
+const invalid = (res: Response, error = "Invalid request.") => res.status(400).json({ error });
+const text = (value: unknown, max: number): value is string =>
+  typeof value === "string" && value.trim().length > 0 && value.length <= max;
+
+router.get("/alt-requests", (_req, res) => send(res, async () => ({ requests: await profiles.listAltRequests() })));
+
+router.post("/alt-requests/:id", requireOrigin, (req: AuthRequest, res) => {
+  const { approve } = req.body ?? {};
+  if (typeof approve !== "boolean") return invalid(res);
+  return send(res, () => profiles.decideAlt(req.params.id, req.userId!, approve));
+});
+
+router.get("/characters", (_req, res) => send(res, async () => ({ characters: await listNewCharacters() })));
+
+router.post("/characters/:id", requireOrigin, (req: AuthRequest, res) => {
+  const id = Number(req.params.id);
+  const { action, altOf } = req.body ?? {};
+  if (!Number.isSafeInteger(id) || !["main", "alt", "reject"].includes(action) ||
+      (action === "alt" && !text(altOf, 64))) {
+    return invalid(res);
+  }
+  return send(res, () => decideCharacter(id, { action, altOf: altOf?.trim() }, req.userId!));
+});
+
+router.post("/raids/preview", requireOrigin, (req, res) => {
+  if (!text(req.body?.dump, 50_000)) return invalid(res, "Choose a raid dump file.");
+  return send(res, async () => ({ attendees: await previewRaid(req.body.dump) }));
+});
+
+router.post("/raids", requireOrigin, (req: AuthRequest, res) => {
+  const { dump, eventName, value, raidedAt, note, uploadKey, allowDuplicate } = req.body ?? {};
+  if (!text(dump, 50_000)) return invalid(res, "Choose a raid dump file.");
+  if (!text(eventName, 255)) return invalid(res, "Enter a raid name.");
+  if (typeof value !== "string" || !/^\d{1,6}(\.\d{1,4})?$/.test(value)) {
+    return invalid(res, "DKP must be a number such as 2.4.");
+  }
+  if (!Number.isSafeInteger(raidedAt) || raidedAt < 946_684_800 || raidedAt > Date.now() / 1000 + 86_400) {
+    return invalid(res, "Enter a valid raid time.");
+  }
+  if (typeof uploadKey !== "string" || !/^[0-9a-f-]{36}$/i.test(uploadKey) ||
+      (note != null && (typeof note !== "string" || note.length > 500))) {
+    return invalid(res);
+  }
+  return send(res, async () => ({
+    raidId: await postRaid({
+      dump, eventName: eventName.trim(), value, raidedAt, note: note?.trim() || null, uploadKey,
+      allowDuplicate: allowDuplicate === true,
+    }, req.userId!),
+  }));
+});
+
+export default router;

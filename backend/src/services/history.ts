@@ -2,6 +2,7 @@
 import { Prisma } from "../generated/profile/client.js";
 import { dateFormatter, formatUnits, units } from "./eqdkp.js";
 import { db } from "./profiles.js";
+import { loadRoster } from "./roster.js";
 import type { SnapshotMember } from "./standings.js";
 
 export const PAGE_SIZE = 50;
@@ -13,7 +14,6 @@ const total = (values: { value: unknown }[]) =>
 
 interface PoolRaids {
   poolId: number;
-  earned: unknown;
   d30: bigint;
   d60: bigint;
   d90: bigint;
@@ -22,21 +22,33 @@ interface PoolRaids {
   lastRaid: number;
 }
 
-/** Raid totals per pool, or for one pool. A raid counts once however many of its characters attended. */
-function poolRaids(now: number, poolId?: number) {
+/**
+ * Attendance per imported pool, or combined for the given pools. A raid counts once however many
+ * of the pool's characters attended.
+ */
+function poolRaids(now: number, poolIds?: number[]) {
   const counted = Prisma.sql`COALESCE(e.noAttendance, 0) = 0 AND r.raidedAt <= ${now}`;
   const within = (days: number) =>
     Prisma.sql`COUNT(DISTINCT CASE WHEN ${counted} AND r.raidedAt > ${now - days * DAY} THEN r.id END)`;
   return db.$queryRaw<PoolRaids[]>`
-    SELECT c.poolId, SUM(r.value) AS earned, ${within(30)} AS d30, ${within(60)} AS d60, ${within(90)} AS d90,
+    SELECT MIN(c.poolId) AS poolId, ${within(30)} AS d30, ${within(60)} AS d60, ${within(90)} AS d90,
       COUNT(DISTINCT CASE WHEN ${counted} THEN r.id END) AS attended,
       MIN(CASE WHEN ${counted} THEN r.raidedAt END) AS firstRaid, MAX(r.raidedAt) AS lastRaid
     FROM RaidAttendee a
     JOIN RosterCharacter c ON c.id = a.characterId
     JOIN Raid r ON r.id = a.raidId
     LEFT JOIN RaidEvent e ON e.id = r.eventId
-    ${poolId === undefined ? Prisma.empty : Prisma.sql`WHERE c.poolId = ${poolId}`}
-    GROUP BY c.poolId`;
+    ${poolIds ? Prisma.sql`WHERE c.poolId IN (${Prisma.join(poolIds)}) HAVING COUNT(*) > 0`
+      : Prisma.sql`GROUP BY c.poolId`}`;
+}
+
+/** Raid DKP paid to each character, which for an uploaded raid may differ from who attended. */
+async function raidDkp(): Promise<Map<number, bigint>> {
+  const rows = await db.$queryRaw<{ characterId: number; earned: unknown }[]>`
+    SELECT COALESCE(a.dkpTo, a.characterId) AS characterId, SUM(COALESCE(a.dkp, r.value)) AS earned
+    FROM RaidAttendee a JOIN Raid r ON r.id = a.raidId
+    GROUP BY COALESCE(a.dkpTo, a.characterId)`;
+  return new Map(rows.map((row) => [Number(row.characterId), units(String(row.earned))]));
 }
 
 /** Dates of every raid that counts toward attendance, oldest first. */
@@ -54,10 +66,11 @@ const attendance = (attended: number, possible: number) =>
 
 /** Returns null when no history has been imported. */
 export async function readHistoryStandings(now = Math.floor(Date.now() / 1000)) {
-  const characters = await db.rosterCharacter.findMany();
-  if (!characters.length) return null;
-  const [raids, items, adjustments, dates] = await Promise.all([
+  if (!(await db.rosterCharacter.findFirst())) return null;
+  const roster = await loadRoster(db);
+  const [raids, raidEarnings, items, adjustments, dates] = await Promise.all([
     poolRaids(now),
+    raidDkp(),
     db.lootItem.findMany({
       orderBy: [{ awardedAt: "asc" }, { id: "asc" }],
       select: { name: true, characterId: true, value: true, awardedAt: true },
@@ -67,42 +80,47 @@ export async function readHistoryStandings(now = Math.floor(Date.now() / 1000)) 
   ]);
 
   const date = dateFormatter();
-  const poolOf = new Map(characters.map((c) => [c.id, c.poolId]));
+  const groupOfId = (id: number) => {
+    const character = roster.byId.get(id);
+    return character ? roster.groupOf(character) : undefined;
+  };
   const balance = new Map<number, bigint>();
-  const add = (pool: number, amount: bigint) => balance.set(pool, (balance.get(pool) ?? 0n) + amount);
-  const raidsByPool = new Map(raids.map((row) => [row.poolId, row]));
-  for (const row of raids) add(row.poolId, units(String(row.earned)));
+  const add = (characterId: number, amount: bigint) => {
+    const group = groupOfId(characterId);
+    if (group !== undefined) balance.set(group, (balance.get(group) ?? 0n) + amount);
+  };
+  for (const [characterId, earned] of raidEarnings) add(characterId, earned);
   const lastItem = new Map<number, (typeof items)[number]>();
   for (const item of items) {
-    const pool = poolOf.get(item.characterId);
-    if (pool === undefined) continue;
-    add(pool, -units(String(item.value)));
-    lastItem.set(pool, item);
+    add(item.characterId, -units(String(item.value)));
+    const group = groupOfId(item.characterId);
+    if (group !== undefined) lastItem.set(group, item);
   }
-  for (const adjustment of adjustments) {
-    const pool = poolOf.get(adjustment.characterId);
-    if (pool !== undefined) add(pool, units(String(adjustment.value)));
-  }
+  for (const adjustment of adjustments) add(adjustment.characterId, units(String(adjustment.value)));
 
+  const raidsByPool = new Map(raids.map((row) => [row.poolId, row]));
   const recent = countSince(dates, now - 30 * DAY);
-  // A main can itself point at another main; EQdkp still gives its followers their own row.
-  const poolIds = new Set(characters.map((c) => c.poolId));
-  const members: SnapshotMember[] = characters
-    .filter((c) => poolIds.has(c.id))
+  const groups = await Promise.all([...roster.groups].map(async ([group, pool]) => {
+    const poolIds = [...new Set(pool.map((c) => c.poolId))];
+    // Pools joined by a registered alt are counted together so a shared raid counts once.
+    const raid = poolIds.length > 1 ? (await poolRaids(now, poolIds))[0] : raidsByPool.get(poolIds[0]);
+    return { group, pool, main: roster.mainOf(group), raid };
+  }));
+
+  const members: SnapshotMember[] = groups
+    .filter(({ main }) => main.status !== "REJECTED")
     .sort((a, b) => {
-      const difference = (balance.get(b.id) ?? 0n) - (balance.get(a.id) ?? 0n);
-      return difference > 0n ? 1 : difference < 0n ? -1 : a.name.localeCompare(b.name);
+      const difference = (balance.get(b.group) ?? 0n) - (balance.get(a.group) ?? 0n);
+      return difference > 0n ? 1 : difference < 0n ? -1 : a.main.name.localeCompare(b.main.name);
     })
-    .map((main) => {
-      const pool = characters.filter((c) => c.poolId === main.id);
-      const alts = pool.filter((c) => c.id !== main.id).map((c) => c.name);
-      const attended = Number(raidsByPool.get(main.id)?.d30 ?? 0);
-      const raid = raidsByPool.get(main.id);
-      const item = lastItem.get(main.id);
+    .map(({ group, pool, main, raid }) => {
+      const alts = pool.filter((c) => c.id !== main.id && c.status !== "REJECTED").map((c) => c.name);
+      const attended = Number(raid?.d30 ?? 0);
+      const item = lastItem.get(group);
       return {
         id: main.id,
         name: main.name,
-        dkp: formatUnits(balance.get(main.id) ?? 0n),
+        dkp: formatUnits(balance.get(group) ?? 0n),
         attendance: attendance(attended, recent),
         attendancePercent: recent ? Math.round((attended / recent) * 100) : null,
         rank: main.guildRank ?? undefined,
@@ -110,7 +128,7 @@ export async function readHistoryStandings(now = Math.floor(Date.now() / 1000)) 
         lastRaid: raid ? date(Number(raid.lastRaid)) : undefined,
         lastItem: item?.name,
         lastItemDate: item ? date(item.awardedAt) : undefined,
-        type: "Main",
+        type: main.status === "PENDING" ? "Pending" : "Main",
         alts: alts.length ? alts : undefined,
         inactive: pool.every((c) => !c.active) || undefined,
       };
@@ -203,12 +221,17 @@ export async function listItems(page: number, search: string) {
 
 export async function listEvents() {
   const rows = await db.$queryRaw<
-    { id: number; name: string; value: unknown; noAttendance: number; raids: bigint; lastRaid: number | null }[]
-  >`SELECT e.id, e.name, e.value, e.noAttendance, COUNT(r.id) AS raids, MAX(r.raidedAt) AS lastRaid
+    {
+      id: number; name: string; value: unknown; lastValue: unknown; noAttendance: number;
+      raids: bigint; lastRaid: number | null;
+    }[]
+  >`SELECT e.id, e.name, e.value, e.noAttendance, COUNT(r.id) AS raids, MAX(r.raidedAt) AS lastRaid,
+      (SELECT l.value FROM Raid l WHERE l.eventId = e.id ORDER BY l.raidedAt DESC, l.id DESC LIMIT 1) AS lastValue
     FROM RaidEvent e LEFT JOIN Raid r ON r.eventId = e.id GROUP BY e.id ORDER BY e.name`;
   return {
     events: rows.map((row) => ({
-      ...row, value: dkp(row.value), noAttendance: Boolean(row.noAttendance), raids: Number(row.raids),
+      ...row, value: dkp(row.value), lastValue: dkp(row.lastValue ?? row.value),
+      noAttendance: Boolean(row.noAttendance), raids: Number(row.raids),
     })),
   };
 }
@@ -217,12 +240,18 @@ export async function listEvents() {
 export async function getCharacterHistory(name: string, page: number, now = Math.floor(Date.now() / 1000)) {
   const character = await db.rosterCharacter.findFirst({ where: { name } });
   if (!character) return null;
-  const { poolId } = character;
-  const inPool = Prisma.sql`c.poolId = ${poolId}`;
+  const roster = await loadRoster(db);
+  const pool = roster.groups.get(roster.groupOf(roster.byId.get(character.id)!))!;
+  const poolIds = [...new Set(pool.map((c) => c.poolId))];
+  const ids = Prisma.join(pool.map((c) => c.id));
+  const inPool = Prisma.sql`c.poolId IN (${Prisma.join(poolIds)})`;
   const attendedBy = Prisma.sql`r.id IN (SELECT a.raidId FROM RaidAttendee a
     JOIN RosterCharacter c ON c.id = a.characterId WHERE ${inPool})`;
-  const [[summary], dates, raids, [{ count }], items, adjustments] = await Promise.all([
-    poolRaids(now, poolId),
+  const [[summary], [paid], dates, raids, [{ count }], items, adjustments] = await Promise.all([
+    poolRaids(now, poolIds),
+    db.$queryRaw<{ earned: unknown }[]>`SELECT SUM(COALESCE(a.dkp, r.value)) AS earned
+      FROM RaidAttendee a JOIN Raid r ON r.id = a.raidId
+      WHERE COALESCE(a.dkpTo, a.characterId) IN (${ids})`,
     countingRaids(now),
     db.$queryRaw<RaidRow[]>`${raidColumns} WHERE ${attendedBy}
       ORDER BY r.raidedAt DESC, r.id DESC LIMIT ${PAGE_SIZE} OFFSET ${skip(page)}`,
@@ -246,7 +275,7 @@ export async function getCharacterHistory(name: string, page: number, now = Math
     ),
   });
   return {
-    totals: { earned: dkp(summary?.earned), spent: total(items), adjusted: total(adjustments) },
+    totals: { earned: dkp(paid?.earned), spent: total(items), adjusted: total(adjustments) },
     attendance: windows,
     raids: raids.map(toRaid),
     raidTotal: Number(count),

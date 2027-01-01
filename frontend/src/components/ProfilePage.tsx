@@ -1,0 +1,96 @@
+import React, { useState } from "react";
+import { button, field, send, type AccountUser } from "../api";
+import { characterHref } from "./MemberSnapshot";
+import { ProfileCreation } from "./ProfileCreation";
+
+interface Props {
+  user: AccountUser & { discordId: string; displayName: string; avatar: string | null };
+  sharedDkp: string | undefined;
+  /** Every character in the user's DKP pool, including ones linked on the old site. */
+  poolNames: string[];
+  onChange: () => Promise<void>;
+}
+
+export function ProfilePage({ user, sharedDkp, poolNames, onChange }: Props) {
+  const [newAlt, setNewAlt] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const { mainCharacter, pendingAlts } = user;
+
+  const run = async (action: () => Promise<unknown>) => {
+    setError(null);
+    try {
+      await action();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Request failed");
+    }
+    await onChange();
+  };
+
+  if (!mainCharacter) return <ProfileCreation user={user} onProfileComplete={() => void onChange()} />;
+
+  const linked = [mainCharacter, ...user.alts];
+  const known = new Set([...linked, ...pendingAlts].map((name) => name.toLowerCase()));
+  const imported = poolNames.filter((name) => !known.has(name.toLowerCase()));
+  const character = (name: string) => <a href={characterHref(name)} className="text-sky-400 hover:underline">{name}</a>;
+
+  return (
+    <section aria-labelledby="my-characters-title" className="max-w-2xl rounded bg-neutral-800 p-3">
+      <h1 id="my-characters-title" className="mb-2 text-lg font-semibold">
+        My characters • {sharedDkp ? `${sharedDkp} shared DKP` : "main not in standings yet"}
+      </h1>
+      {error && <p role="alert" className="mb-2 text-sm text-red-300">{error}</p>}
+      <ul className="space-y-1 text-sm">
+        {linked.map((name, index) => (
+          <li key={name} className="flex items-center gap-3">
+            {character(name)}
+            <span className="text-neutral-400">{index === 0 ? "Main" : "Alt"}</span>
+            {index > 0 && !user.pendingMain && (
+              <button type="button" className={button} onClick={() => run(() => send("/auth/main-change", { toMain: name }))}>
+                Request as main
+              </button>
+            )}
+          </li>
+        ))}
+        {pendingAlts.map((name) => (
+          <li key={name} className="flex items-center gap-3">
+            {character(name)}
+            <span className="text-yellow-300">Alt waiting for admin approval</span>
+          </li>
+        ))}
+        {imported.map((name) => (
+          <li key={name} className="flex items-center gap-3">
+            {character(name)}
+            <span className="text-neutral-400">Shares this DKP from the old site</span>
+          </li>
+        ))}
+      </ul>
+      {user.pendingMain && (
+        <p className="mt-2 text-sm text-yellow-300">Waiting for admin approval to make {user.pendingMain} your main.</p>
+      )}
+      <form
+        className="mt-3 flex gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!newAlt.trim()) return;
+          void run(async () => {
+            await send("/auth/profile", { mainCharacter, alts: [...user.alts, newAlt.trim()] });
+            setNewAlt("");
+          });
+        }}
+      >
+        <input
+          aria-label="New alt name"
+          value={newAlt}
+          onChange={(event) => setNewAlt(event.target.value)}
+          placeholder="Alt name"
+          maxLength={64}
+          className={field}
+        />
+        <button type="submit" className={button}>Add alt</button>
+      </form>
+      <p className="mt-2 text-xs text-neutral-400">
+        An alt that already has its own DKP or attendance needs admin approval.
+      </p>
+    </section>
+  );
+}

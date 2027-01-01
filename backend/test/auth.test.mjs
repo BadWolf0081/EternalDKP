@@ -19,6 +19,7 @@ const snapshotPath = join(temporaryDirectory, "snapshot.txt");
 await writeFile(snapshotPath, "1\nExampleMage\t12.34\t75% (3/4)\n");
 process.env.STANDINGS_SNAPSHOT_PATH = snapshotPath;
 const { default: router } = await import("../dist/routes/auth.js");
+const { default: adminRouter } = await import("../dist/routes/admin.js");
 const { default: standingsRouter } = await import("../dist/routes/standings.js");
 const { default: discord } = await import("../dist/services/discord.js");
 const { default: config } = await import("../dist/config.js");
@@ -27,7 +28,7 @@ const { default: sessions } = await import("../dist/services/sessions.js");
 
 // Never read whatever database config.ini points at.
 db.standingsCharacter.findMany = async () => [];
-db.rosterCharacter.findMany = async () => [];
+db.rosterCharacter.findFirst = async () => null;
 const active = new Map();
 sessions.login = async (user) => { active.set("test-session", user); return "test-session"; };
 sessions.find = async (token) => active.get(token) ?? null;
@@ -42,6 +43,7 @@ let admin = false;
 discord.hasAdminRole = async () => admin;
 app.use(express.json(), cookieParser());
 app.use("/auth", router);
+app.use("/auth/admin", adminRouter);
 app.use("/api/standings", standingsRouter);
 
 discord.exchangeCodeForToken = async (code, redirectUri) => {
@@ -153,6 +155,8 @@ test("Discord login validates state, creates a session, and protects profile mut
     const unlink = { method: "POST", headers: { ...headers, origin }, body: JSON.stringify({ discordId: "x", name: "y" }) };
     assert.equal((await request("/auth/admin/unlink", unlink)).status, 403);
     assert.equal((await request("/auth/admin/members", { headers: { cookie } })).status, 403);
+    assert.equal((await request("/auth/admin/characters", { headers: { cookie } })).status, 403);
+    assert.equal((await request("/auth/admin/raids", { method: "POST", headers: { ...headers, origin }, body: "{}" })).status, 403);
     admin = true;
     assert.equal((await request("/auth/admin/main-changes", { headers: { cookie } })).status, 200);
 
