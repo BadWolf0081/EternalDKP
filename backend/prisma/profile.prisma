@@ -145,10 +145,23 @@ model LootItem {
   raidId      Int?
   value       Decimal @db.Decimal(18, 4)
   awardedAt   Int
+  basePrice   Decimal? @db.Decimal(18, 4)
+  discount    Int?
+  createdBy   String?  @db.VarChar(32)
+  entryKey    String?  @unique @db.Char(36)
 
   @@index([characterId])
   @@index([raidId])
   @@index([awardedAt])
+}
+
+model LootRemoval {
+  itemId    Int
+  snapshot  String   @db.LongText
+  removedBy String   @db.VarChar(32)
+  removedAt DateTime @default(now()) @db.DateTime(3)
+
+  @@id([itemId, removedAt])
 }
 
 model DkpAdjustment {

@@ -16,7 +16,7 @@ interface Attendee {
 }
 
 // crypto.randomUUID is unavailable over plain http.
-const newKey = () => "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (digit) =>
+export const newKey = () => "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (digit) =>
   (Number(digit) ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (Number(digit) / 4)))).toString(16));
 
 const localTime = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);

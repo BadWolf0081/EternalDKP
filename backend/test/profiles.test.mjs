@@ -239,6 +239,25 @@ STR: +7<span class="herosta">+3</span>  DEX: +5<br><a href="/x">Stun &amp; Snap<
     await assert.rejects(raids.deleteRaid(paidRaid, "admin"), /no longer exists/);
     await assert.rejects(raids.deleteRaid(10, "admin"), /loot or adjustments/);
 
+    // Loot charges the discounted price exactly once; removing it returns the DKP.
+    const loot = await import("../dist/services/loot.js");
+    const spent = (await dkp()).Aaa;
+    const raidId = (await db.raid.findFirst({ where: { createdBy: { not: null } } })).id;
+    const entry = { character: "bbb", itemName: "100% quill", basePrice: "64", discount: 65, entryKey: upload([]).uploadKey };
+    const added = await loot.addLoot(raidId, entry, "admin");
+    assert.equal(added.value, "22.40");
+    assert.deepEqual(await loot.addLoot(raidId, entry, "admin"), added);
+    assert.equal((await dkp()).Aaa, (Number(spent) - 22.4).toFixed(2));
+    const [row] = (await history.getRaid(raidId)).items;
+    assert.deepEqual([row.name, row.buyer], ["100% Quill", "Bbb"]);
+    assert.equal((await loot.lootOptions()).items.find((i) => i.name === "100% Quill").price, "64.00");
+    await assert.rejects(loot.addLoot(raidId, { ...entry, character: "Nobody", entryKey: upload([]).uploadKey }, "admin"),
+      /not a known character/);
+    await loot.removeLoot(added.itemId, "admin");
+    assert.equal((await dkp()).Aaa, spent);
+    assert.equal(await db.lootRemoval.count({ where: { itemId: added.itemId } }), 1);
+    await assert.rejects(loot.removeLoot(added.itemId, "admin"), /already been removed/);
+
     await assert.rejects(reload(), /constraint/i);
   });
 });

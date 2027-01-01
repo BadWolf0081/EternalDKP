@@ -27,6 +27,7 @@
 | D023 | Confirmed | 2027-01-01 | An unknown name in a dump is added with 0 DKP and needs admin approval before it receives DKP. Adding an alt that has its own history also needs admin approval. | Owner rule; prevents new alts earning DKP. | docs/IMPORTS.md |
 | D024 | Confirmed | 2027-01-01 | Admins may delete a raid, which removes its attendance and DKP, unless it has loot or adjustments. A copy of the deleted raid is kept. | Owner rule. | docs/IMPORTS.md |
 | D025 | Confirmed | 2027-01-01 | Item names preview stats looked up on Allakhazam by exact name, cached in MariaDB, shown as text with a source link. No item icons. Misses are retried after 7 days. | The EQdkp export holds no item stats or images. Allakhazam's terms of use have not been reviewed. | backend/src/services/items.ts |
+| D026 | Confirmed | 2027-01-01 | Admins add loot on a raid at a base price with an optional 35% or 65% discount, neither selected by default. The discounted amount is charged to the named character's pool. Removing an entry returns the DKP and keeps a copy. No balance check is applied. | Owner rule. Whether spending may exceed a balance is undecided. | backend/src/services/loot.ts |
 
 **How to Add Decisions**:
 1. Assign ID: continue from last (e.g., D016)

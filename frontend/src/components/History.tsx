@@ -113,13 +113,16 @@ const RaidTable = ({ raids }: { raids: Raid[] }) => (
   />
 );
 
-const ItemTable = ({ items }: { items: Item[] }) => (
+const ItemTable = ({ items, onRemove }: { items: Item[]; onRemove?: (item: Item) => void }) => (
   <Table
     caption="Items"
-    headers={["Date", "Item", "Buyer", "DKP", "Raid"]}
+    headers={["Date", "Item", "Buyer", "DKP", "Raid", ...(onRemove ? ["Admin"] : [])]}
     rows={items.map((item) => [
       day(item.awardedAt), <ItemName name={item.name} />, characterLink(item.buyer), item.value,
       item.raidId ? raidLink(item.raidId, "View raid") : "—",
+      ...(onRemove ? [(
+        <button type="button" onClick={() => onRemove(item)} className="text-red-300 hover:underline">Remove</button>
+      )] : []),
     ])}
   />
 );
@@ -158,15 +161,27 @@ export function RaidList({ eventId, isAdmin }: { eventId?: string; isAdmin?: boo
 export function RaidDetail({ id, isAdmin }: { id: string; isAdmin?: boolean }) {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [version, setVersion] = useState(0);
   const { data, error } = useApi<{
     raid: Raid;
     attendees: { name: string; className: string | null }[];
     items: Item[];
     adjustments: Adjustment[];
     deletable: boolean;
-  }>(`/api/history/raids/${encodeURIComponent(id)}`);
+  }>(`/api/history/raids/${encodeURIComponent(id)}?v=${version}`);
   if (!data) return <Status error={error} />;
   const { raid, attendees, items, adjustments, deletable } = data;
+
+  const removeItem = async (item: Item) => {
+    if (!window.confirm(`Remove ${item.name} from ${item.buyer} and give back ${item.value} DKP?`)) return;
+    setDeleteError(null);
+    try {
+      await send(`/auth/admin/items/${item.id}/delete`, {});
+      setVersion(version + 1);
+    } catch (err) {
+      setDeleteError((err as Error).message);
+    }
+  };
 
   const remove = async () => {
     const question = `Delete ${raid.event ?? "this raid"} on ${day(raid.raidedAt)}? ` +
@@ -189,6 +204,9 @@ export function RaidDetail({ id, isAdmin }: { id: string; isAdmin?: boolean }) {
       <p className="text-sm text-neutral-300">{raid.value} DKP{raid.note ? ` • ${raid.note}` : ""}</p>
       {isAdmin && (
         <div className="flex flex-wrap items-center gap-3 text-sm">
+          <a href={`#raid/${raid.id}/add-item`} className="rounded bg-blue-600 px-3 py-1 font-semibold hover:bg-blue-700">
+            Add item
+          </a>
           <button
             type="button"
             disabled={!deletable || deleting}
@@ -210,7 +228,7 @@ export function RaidDetail({ id, isAdmin }: { id: string; isAdmin?: boolean }) {
         ))}
       </ul>
       <h3 className="text-xl">Items ({items.length})</h3>
-      <ItemTable items={items} />
+      <ItemTable items={items} onRemove={isAdmin ? removeItem : undefined} />
       {adjustments.length > 0 && (
         <>
           <h3 className="text-xl">Adjustments</h3>

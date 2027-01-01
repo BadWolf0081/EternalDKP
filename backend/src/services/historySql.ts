@@ -1,13 +1,14 @@
 import { readFile } from "node:fs/promises";
 import { clean, formatUnits, memberIndex, units, type EqdkpTables } from "./eqdkp.js";
 
-const SCHEMAS = ["004-raid-history.sql", "005-raid-uploads.sql", "006-raid-deletions.sql"]
+const SCHEMAS = ["004-raid-history.sql", "005-raid-uploads.sql", "006-raid-deletions.sql", "008-loot-entries.sql"]
   .map((file) => new URL(`../../prisma/schema-versions/${file}`, import.meta.url));
 
-// Reloading replaces every history table, so stop if that would undo uploads or deletions made on this site.
+// Reloading replaces every history table, so stop if that would undo changes made on this site.
 const GUARD = [
   "CREATE OR REPLACE TABLE `HistoryImportGuard` (`raids_changed_on_this_site` INT CHECK (`raids_changed_on_this_site` = 0));",
-  "INSERT INTO `HistoryImportGuard` SELECT 1 FROM `Raid` WHERE `createdBy` IS NOT NULL UNION ALL SELECT 1 FROM `RaidDeletion` LIMIT 1;",
+  "INSERT INTO `HistoryImportGuard` SELECT 1 FROM `Raid` WHERE `createdBy` IS NOT NULL UNION ALL SELECT 1 FROM `RaidDeletion`"
+    + " UNION ALL SELECT 1 FROM `LootItem` WHERE `createdBy` IS NOT NULL UNION ALL SELECT 1 FROM `LootRemoval` LIMIT 1;",
   "DROP TABLE `HistoryImportGuard`;",
 ];
 

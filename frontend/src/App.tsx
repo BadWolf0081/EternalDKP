@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import "./index.css";
 import { MemberSnapshot } from "./components/MemberSnapshot";
+import { AddItem } from "./components/AddItem";
 import { EventList, ItemList, RaidDetail, RaidList } from "./components/History";
 import { ProfilePage } from "./components/ProfilePage";
 import { AdminPage } from "./components/AdminPage";
@@ -37,6 +38,10 @@ function selectedCharacter(): string | null {
 }
 
 function historyPage(hash: string, isAdmin?: boolean) {
+  const addTo = /^#raid\/(\d+)\/add-item$/.exec(hash)?.[1];
+  if (addTo) {
+    return isAdmin ? <AddItem key={addTo} raidId={addTo} /> : <p>Sign in as an admin to add items.</p>;
+  }
   const [, page, id] = /^#(raids|raid|items|events)(?:\/(\d+))?$/.exec(hash) ?? [];
   if (page === "raids") return <RaidList key={id ?? "all"} eventId={id} isAdmin={isAdmin} />;
   if (page === "raid" && id) return <RaidDetail key={id} id={id} isAdmin={isAdmin} />;

@@ -1,4 +1,5 @@
 import { Router, type Response } from "express";
+import { addLoot, DISCOUNTS, lootOptions, removeLoot } from "../services/loot.js";
 import profiles, { ProfileError } from "../services/profiles.js";
 import { decideCharacter, deleteRaid, listNewCharacters, postRaid, previewRaid } from "../services/raids.js";
 import { requireAdmin, requireAuth, requireOrigin, type AuthRequest } from "./auth.js";
@@ -74,6 +75,31 @@ router.post("/raids/:id/delete", requireOrigin, (req: AuthRequest, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id)) return invalid(res);
   return send(res, () => deleteRaid(id, req.userId!));
+});
+
+router.get("/loot-options", (_req, res) => send(res, lootOptions));
+
+router.post("/raids/:id/items", requireOrigin, (req: AuthRequest, res) => {
+  const id = Number(req.params.id);
+  const { character, itemName, basePrice, discount, entryKey } = req.body ?? {};
+  if (!Number.isSafeInteger(id) || typeof entryKey !== "string" || !/^[0-9a-f-]{36}$/i.test(entryKey) ||
+      !DISCOUNTS.includes(discount)) {
+    return invalid(res);
+  }
+  if (!text(character, 64)) return invalid(res, "Enter a character.");
+  if (!text(itemName, 255)) return invalid(res, "Enter an item name.");
+  if (typeof basePrice !== "string" || !/^\d{1,6}(\.\d{1,4})?$/.test(basePrice)) {
+    return invalid(res, "DKP must be a number such as 16 or 22.4.");
+  }
+  return send(res, () => addLoot(id, {
+    character: character.trim(), itemName: itemName.trim().replace(/\s+/g, " "), basePrice, discount, entryKey,
+  }, req.userId!));
+});
+
+router.post("/items/:id/delete", requireOrigin, (req: AuthRequest, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id)) return invalid(res);
+  return send(res, () => removeLoot(id, req.userId!));
 });
 
 export default router;
