@@ -21,11 +21,22 @@ viewer_discord_ids=DISCORD_USER_ID_1,DISCORD_USER_ID_2
 Restart the backend after changes; removing an ID takes effect after restart.
 The configured bot token must be valid and the bot must be in the configured
 server for the per-request membership check. Login alone does not grant access.
+## Deploying character links
 
-The file accepts ranked, tab-separated member rows (rank may be on its own
-line), with name, DKP and reported attendance as the first three member fields.
-Extra columns are ignored. Invalid files are rejected; attendance is displayed
-as supplied without defining its time window or calculating a new rate.
+Character links and main-change approvals are stored in MariaDB. After pulling,
+from the repository root:
+
+```bash
+npm install
+npm run build
+npm run -w backend db:setup
+```
+
+Then restart the backend. `db:setup` runs
+`backend/prisma/profile-setup.sql`, which only creates missing tables. Back up
+the database first. Do not use `prisma db push` for these tables on an existing
+database. Admin approval requires `admin_role_id`, `server_id` and `bot_token`
+under `[discord]`.
 
 This snapshot is not synchronized, imported into the ledger or treated as an
 authoritative roster. Never commit guild data. HTTP exposes session cookies and

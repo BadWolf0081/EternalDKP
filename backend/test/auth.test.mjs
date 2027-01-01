@@ -23,6 +23,15 @@ const { default: router } = await import("../dist/routes/auth.js");
 const { default: standingsRouter } = await import("../dist/routes/standings.js");
 const { default: discord, DiscordMemberNotFoundError } = await import("../dist/services/discord.js");
 const { default: config } = await import("../dist/config.js");
+const { default: profiles } = await import("../dist/services/profiles.js");
+
+let saved = null;
+profiles.get = async () => ({ mainCharacter: saved?.main ?? null, alts: saved?.alts ?? [], pendingMain: null });
+profiles.save = async (_userId, main, alts) => { saved = { main, alts }; };
+profiles.listPending = async () => [];
+config.get().discord.adminRoleId = "admin-role";
+let admin = false;
+discord.hasAdminRole = async () => admin;
 app.use(express.json(), cookieParser());
 app.use("/auth", router);
 app.use("/api/standings", standingsRouter);
@@ -137,11 +146,19 @@ test("Discord login validates state, creates a session, and protects profile mut
       method: "POST", headers: { ...headers, origin: "http://untrusted.invalid" }, body,
     });
     assert.equal(rejected.status, 403);
-    const saved = await request("/auth/profile", {
+    const accepted = await request("/auth/profile", {
       method: "POST", headers: { ...headers, origin }, body,
     });
-    assert.equal(saved.status, 200);
-    assert.equal((await saved.json()).user.profileComplete, true);
+    assert.equal(accepted.status, 200);
+    assert.equal((await accepted.json()).user.profileComplete, true);
+
+    assert.equal((await request("/auth/admin/main-changes", { headers: { cookie } })).status, 403);
+    const denied = await request("/auth/admin/main-changes/any", {
+      method: "POST", headers: { ...headers, origin }, body: JSON.stringify({ approve: true }),
+    });
+    assert.equal(denied.status, 403);
+    admin = true;
+    assert.equal((await request("/auth/admin/main-changes", { headers: { cookie } })).status, 200);
 
     const logout = await request("/auth/logout", {
       method: "POST", headers: { cookie, origin },

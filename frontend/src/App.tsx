@@ -3,6 +3,7 @@ import "./index.css";
 import { LoginPage } from "./components/LoginPage";
 import { ProfileCreation } from "./components/ProfileCreation";
 import { MemberSnapshot } from "./components/MemberSnapshot";
+import { AccountPanel, type AccountUser } from "./components/AccountPanel";
 
 interface LootAward {
   id: string;
@@ -24,14 +25,11 @@ interface DkpBalance {
   balance: string;
 }
 
-interface AuthUser {
+interface AuthUser extends AccountUser {
   discordId: string;
   displayName: string;
   email: string;
   avatar: string | null;
-  profileComplete: boolean;
-  mainCharacter: string | null;
-  alts: string[];
 }
 
 export default function App() {
@@ -41,8 +39,21 @@ export default function App() {
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState(false);
+  const [linking, setLinking] = useState(false);
+  const [accountError, setAccountError] = useState<string | null>(null);
 
   const API_URL = "";
+  const loadUser = async () => {
+    try {
+      const response = await fetch("/auth/me", { credentials: "same-origin" });
+      if (response.ok) setAuthUser(await response.json());
+      else if (response.status === 401) setAuthUser(null);
+      setAccountError(response.ok || response.status === 401 ? null : "Your account is unavailable right now.");
+    } catch (error) {
+      console.error("Failed to check auth:", error);
+      setAccountError("Your account is unavailable right now.");
+    }
+  };
 
   // Check authentication status on mount
   useEffect(() => {
@@ -68,6 +79,10 @@ export default function App() {
 
     checkAuth();
   }, []);
+    const checkAuth = async () => {
+      await loadUser();
+      setAuthLoading(false);
+    };
 
   const handleProfileComplete = (profile: { mainCharacter: string; alts: string[] }) => {
     if (authUser) {
@@ -85,7 +100,6 @@ export default function App() {
       await fetch(`${API_URL}/auth/logout`, {
         method: "POST",
         credentials: "include",
-      });
       setAuthUser(null);
     } catch (error) {
       console.error("Logout failed:", error);
@@ -200,9 +214,19 @@ export default function App() {
               </div>
             ))}
           </div>
+          {!authLoading && (authUser ? (
+            <div className="flex items-center gap-3 text-sm">
+              <span>{authUser.displayName}</span>
+              <button type="button" onClick={handleLogout} className="rounded bg-slate-700 px-3 py-2 hover:bg-slate-600">
+                Logout
+              </button>
+            </div>
+          ) : (
+            <a href="/auth/discord/start" className="rounded bg-indigo-600 px-4 py-2 text-sm font-semibold hover:bg-indigo-700">
+              Log in with Discord
+            </a>
+          ))}
         </div>
-
-        {/* Loot History Section */}
         <div>
           <h2 className="text-2xl font-semibold mb-4">Recent Loots (demo)</h2>
           <div className="bg-slate-700 rounded-lg overflow-hidden">
@@ -234,6 +258,23 @@ export default function App() {
           </div>
         </div>
       </div>
+        {authUser && !authUser.mainCharacter && (linking ? (
+          <ProfileCreation
+            user={authUser}
+            onProfileComplete={() => {
+              setLinking(false);
+              void loadUser();
+            }}
+          />
+        ) : (
+          <button type="button" onClick={() => setLinking(true)} className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold hover:bg-blue-700">
+            Link your characters
+          </button>
+        ))}
+
+        {authUser && <AccountPanel user={authUser} sharedDkp={poolRow?.dkp} onChange={loadUser} />}
+        {accountError && <p role="alert" className="text-sm text-red-300">{accountError}</p>}
+
     </div>
   );
 }

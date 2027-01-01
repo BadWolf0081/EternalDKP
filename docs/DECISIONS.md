@@ -19,6 +19,7 @@
 | D015 | Open | Phase 4 | EverQuest import formats: exact specification for raidlist, guild roster, variant handling. | Blocks import parser; requires officer samples. | docs/IMPORTS.md |
 | D016 | Superseded | 2026-12-25 | Browser-only EQdkp Plus snapshot preview. | Replaced at the owner's request by a protected shared snapshot. | docs/IMPORTS.md |
 | D017 | Proposed | 2026-12-25 | Temporary single-guild snapshot access requires an explicit viewer allowlist and current Discord server membership. | Default-deny protection while local membership and permissions remain unfinished. | docs/IMPORTS.md |
+| D019 | Confirmed | 2027-01-01 | Mains and alts share one DKP pool. Changing which character is the main for DKP awarding requires approval from a holder of the configured Discord admin role. Admins may currently approve their own requests. | Owner rule. | docs/GUILD_RULES.md |
 
 **How to Add Decisions**:
 1. Assign ID: continue from last (e.g., D016)

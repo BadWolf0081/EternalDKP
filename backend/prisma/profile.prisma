@@ -27,3 +27,25 @@ model CharacterProfileRevision {
 
   @@index([discordId, recordedAt])
 }
+
+// One row per linked character, so a name can belong to only one member.
+model CharacterClaim {
+  nameKey   String @id @db.VarChar(64)
+  discordId String @db.VarChar(32)
+
+  @@index([discordId])
+}
+
+model MainChangeRequest {
+  id          String    @id @default(uuid()) @db.Char(36)
+  discordId   String    @db.VarChar(32)
+  displayName String    @db.VarChar(128)
+  fromMain    String    @db.VarChar(64)
+  toMain      String    @db.VarChar(64)
+  status      String    @default("PENDING") @db.VarChar(16)
+  // Holds discordId while pending, allowing one open request per member.
+  pendingKey  String?   @unique @db.VarChar(32)
+  requestedAt DateTime  @default(now()) @db.DateTime(3)
+  decidedBy   String?   @db.VarChar(32)
+  decidedAt   DateTime? @db.DateTime(3)
+}

@@ -1,10 +1,10 @@
 # Guild policy questionnaire — EiE / Povar
 
-All rows are unresolved. Officers/project owner must provide decisions before behavior is implemented. Synthetic values are allowed only in clearly marked tests.
+Rows are unresolved unless marked **Decided**. Officers/project owner must provide decisions before behavior is implemented. Synthetic values are allowed only in clearly marked tests.
 
 | Decision | Questions |
 |---|---|
-| Account ownership | One pool across main/alts? Does each member have exactly one pool? How are transfers and main changes handled? Can balances move, and with what approval? |
+| Account ownership | **Decided (D019):** mains and alts share one pool; changing the main for DKP awarding needs admin approval. Still open: how are member-to-member transfers handled? |
 | Precision | Integer DKP or fractional? Proposed 4 decimal places. Rounding during decay? |
 | Award | Points per attendance tick, raid/boss, start/end, progression or bonus? Any cap? |
 | Attendance | Count ticks, raids, or weighted points? What is the denominator and time zone? Who is eligible (bench, late, new recruits, inactive players)? How are simultaneous alts handled? |

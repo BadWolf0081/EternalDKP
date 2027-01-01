@@ -12,6 +12,7 @@ import { NextFunction, Request, Response, Router } from "express";
 import crypto from "crypto";
 import config from "../config.js";
 import discordService from "../services/discord.js";
+import profiles, { ProfileError } from "../services/profiles.js";
 
 const router = Router();
 
@@ -21,9 +22,6 @@ interface UserData {
   displayName: string;
   email: string;
   avatar: string | null;
-  profileComplete: boolean;
-  mainCharacter: string | null;
-  alts: string[];
 }
 
 const sessions = new Map<string, { userId: string; userData: UserData; createdAt: number }>();
@@ -140,9 +138,6 @@ router.get("/discord/callback", async (req: AuthRequest, res: Response) => {
       avatar: discordUser.avatar
         ? `https://cdn.discordapp.com/avatars/${discordUser.id}/${discordUser.avatar}.png`
         : null,
-      profileComplete: false,
-      mainCharacter: null,
-      alts: [],
     };
 
     if (typeof req.cookies?.sessionId === "string") {
@@ -179,7 +174,37 @@ router.get("/discord/callback", async (req: AuthRequest, res: Response) => {
  *   alts: ["AltName1", "AltName2"]
  * }
  */
-router.post("/profile", requireOrigin, requireAuth, (req: AuthRequest, res: Response) => {
+const isAdmin = async (userId: string) => {
+  const { serverId, adminRoleId } = config.get().discord;
+  return Boolean(serverId && adminRoleId) && discordService.hasAdminRole(serverId!, userId);
+};
+
+// Checked against Discord on every request, so removing the role takes effect immediately.
+const requireAdmin = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  if (await isAdmin(req.userId!)) next();
+  else res.status(403).json({ error: "Admin role required" });
+};
+
+const currentUser = async (req: AuthRequest) => {
+  const profile = await profiles.get(req.userId!);
+  return {
+    ...req.user,
+    ...profile,
+    profileComplete: profile.mainCharacter !== null,
+    isAdmin: await isAdmin(req.userId!),
+  };
+};
+
+function fail(res: Response, error: unknown) {
+  if (error instanceof ProfileError) {
+    res.status(409).json({ error: error.message });
+    return;
+  }
+  console.error("Profile storage error:", error instanceof Error ? error.message : error);
+  res.status(503).json({ error: "Character links are unavailable. Try again later." });
+}
+
+router.post("/profile", requireOrigin, requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const { mainCharacter, alts } = req.body;
 
@@ -221,42 +246,45 @@ router.post("/profile", requireOrigin, requireAuth, (req: AuthRequest, res: Resp
       }
     }
 
-    // Update session with profile data
-    if (req.sessionId) {
-      const session = sessions.get(req.sessionId);
-      if (session) {
-        session.userData = {
-          ...session.userData,
-          mainCharacter,
-          alts,
-          profileComplete: true,
-        };
-      }
-    }
-
-    // TODO: Save to database
-    // const user = await db.user.update({
-    //   where: { discordId: req.userId },
-    //   data: {
-    //     mainCharacter,
-    //     alts: JSON.stringify(alts),
-    //     profileComplete: true,
-    //   },
-    // });
-
-    res.json({
-      success: true,
-      message: "Profile created successfully",
-      user: {
-        ...req.user,
-        mainCharacter,
-        alts,
-        profileComplete: true,
-      },
-    });
+    await profiles.save(req.userId!, mainCharacter, alts);
+    res.json({ success: true, user: await currentUser(req) });
   } catch (error) {
-    console.error("Profile error:", error);
-    res.status(500).json({ error: "Failed to save profile" });
+    fail(res, error);
+  }
+});
+
+router.post("/main-change", requireOrigin, requireAuth, async (req: AuthRequest, res: Response) => {
+  const toMain = req.body?.toMain;
+  if (typeof toMain !== "string" || toMain.length < 1 || toMain.length > 64) {
+    res.status(400).json({ error: "toMain required (string)" });
+    return;
+  }
+  try {
+    await profiles.requestMainChange(req.userId!, req.user!.displayName, toMain);
+    res.json({ success: true, user: await currentUser(req) });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+
+router.get("/admin/main-changes", requireAuth, requireAdmin, async (_req, res: Response) => {
+  try {
+    res.set("Cache-Control", "no-store").json({ requests: await profiles.listPending() });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+
+router.post("/admin/main-changes/:id", requireOrigin, requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  if (typeof req.body?.approve !== "boolean") {
+    res.status(400).json({ error: "approve required (boolean)" });
+    return;
+  }
+  try {
+    await profiles.decide(req.params.id, req.userId!, req.body.approve);
+    res.json({ success: true });
+  } catch (error) {
+    fail(res, error);
   }
 });
 
@@ -264,8 +292,12 @@ router.post("/profile", requireOrigin, requireAuth, (req: AuthRequest, res: Resp
  * GET /auth/me
  * Get current user (requires session)
  */
-router.get("/me", requireAuth, (req: AuthRequest, res: Response) => {
-  res.json(req.user);
+router.get("/me", requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    res.set("Cache-Control", "no-store").json(await currentUser(req));
+  } catch (error) {
+    fail(res, error);
+  }
 });
 
 /**

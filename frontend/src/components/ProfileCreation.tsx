@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { MemberSnapshot } from "./MemberSnapshot";
 
 interface ProfileCreationProps {
   user: {
@@ -72,15 +71,8 @@ export function ProfileCreation({ user, onProfileComplete }: ProfileCreationProp
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 text-white p-6">
-      <div className="max-w-2xl mx-auto">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold mb-2">Welcome to EternalDKP</h1>
-          <p className="text-slate-300">Complete your profile to continue</p>
-        </div>
-
-        <MemberSnapshot />
+    <section className="max-w-2xl" aria-labelledby="link-characters-title">
+        <h2 id="link-characters-title" className="text-lg font-semibold mb-2">Link your characters</h2>
 
         {/* User Info Card */}
         <div className="bg-slate-700 rounded-lg p-6 mb-8">
@@ -177,14 +169,9 @@ export function ProfileCreation({ user, onProfileComplete }: ProfileCreationProp
             disabled={loading || !mainCharacter.trim()}
             className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-slate-600 disabled:cursor-not-allowed px-4 py-3 rounded-lg font-semibold transition mt-8"
           >
-            {loading ? "Saving..." : "Complete Profile"}
+            {loading ? "Saving..." : "Save characters"}
           </button>
-
-          <p className="text-xs text-slate-400 text-center mt-4">
-            You can update this later in your account settings
-          </p>
         </form>
-      </div>
-    </div>
+    </section>
   );
 }
