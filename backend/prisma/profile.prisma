@@ -160,6 +160,8 @@ model LootRemoval {
   snapshot  String   @db.LongText
   removedBy String   @db.VarChar(32)
   removedAt DateTime @default(now()) @db.DateTime(3)
+  restoredBy String?   @db.VarChar(32)
+  restoredAt DateTime? @db.DateTime(3)
 
   @@id([itemId, removedAt])
 }

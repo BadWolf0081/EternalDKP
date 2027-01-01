@@ -54,9 +54,11 @@ interface Props {
   members: SnapshotMember[];
   updatedAt: string;
   selectedName: string | null;
+  isAdmin?: boolean;
+  onChange: () => void;
 }
 
-export function MemberSnapshot({ members, updatedAt, selectedName }: Props) {
+export function MemberSnapshot({ members, updatedAt, selectedName, isAdmin, onChange }: Props) {
   const [search, setSearch] = useState("");
   const [classFilter, setClassFilter] = useState("");
   const [field, setField] = useState<SnapshotSortField>("dkp");
@@ -96,7 +98,7 @@ export function MemberSnapshot({ members, updatedAt, selectedName }: Props) {
         ) : (
           <p className="mt-4 text-neutral-300">No character by this name is in the standings.</p>
         )}
-        {member && <CharacterHistory key={member.name} name={member.name} />}
+        {member && <CharacterHistory key={member.name} name={member.name} isAdmin={isAdmin} onChange={onChange} />}
       </section>
     );
   }

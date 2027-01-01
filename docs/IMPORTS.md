@@ -115,7 +115,9 @@ Previous characters and items autocomplete, and an item fills in its last base
 price. Imported history records only what was paid, so the page says when a
 price comes from it. The charge counts against the character's shared pool;
 balances are not checked. **Remove** returns the DKP and keeps a copy in
-`LootRemoval`. Manual adjustments cannot yet be entered.
+`LootRemoval`. Admins see removed items on the character's page, where **Undo
+removal** restores the item and charges the DKP again. Manual adjustments cannot
+yet be entered.
 
 Admins can delete a raid from its page, which removes its attendance and DKP.
 A raid with loot or adjustments cannot be deleted. A copy of each deleted raid,

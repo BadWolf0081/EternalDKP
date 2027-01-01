@@ -201,7 +201,13 @@ export default function App() {
         {accountPage() ?? historyPage(hash, authUser?.isAdmin) ?? (standingsError ? (
           <p role="alert" className="text-red-200">{standingsError}</p>
         ) : standings ? (
-          <MemberSnapshot members={standings.members} updatedAt={standings.updatedAt} selectedName={selectedName} />
+          <MemberSnapshot
+            members={standings.members}
+            updatedAt={standings.updatedAt}
+            selectedName={selectedName}
+            isAdmin={authUser?.isAdmin}
+            onChange={loadStandings}
+          />
         ) : (
           <p>Loading standings...</p>
         ))}

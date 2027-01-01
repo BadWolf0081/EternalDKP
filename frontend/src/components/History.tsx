@@ -21,6 +21,8 @@ interface Item {
   awardedAt: number;
   raidId: number | null;
   buyer: string;
+  removedAt?: number;
+  removedBy?: string;
 }
 
 interface Adjustment {
@@ -39,6 +41,7 @@ function useApi<T>(url: string) {
   const [result, setResult] = useState<{ url: string; data?: T; error?: string }>({ url });
 
   useEffect(() => {
+    if (!url) return;
     const abort = new AbortController();
     (async () => {
       try {
@@ -113,16 +116,27 @@ const RaidTable = ({ raids }: { raids: Raid[] }) => (
   />
 );
 
-const ItemTable = ({ items, onRemove }: { items: Item[]; onRemove?: (item: Item) => void }) => (
+const ItemTable = ({ items, onRemove, onRestore }: {
+  items: Item[]; onRemove?: (item: Item) => void; onRestore?: (item: Item) => void;
+}) => (
   <Table
     caption="Items"
-    headers={["Date", "Item", "Buyer", "DKP", "Raid", ...(onRemove ? ["Admin"] : [])]}
+    headers={["Date", "Item", "Buyer", "DKP", "Raid", ...(onRemove || onRestore ? ["Admin"] : [])]}
     rows={items.map((item) => [
-      day(item.awardedAt), <ItemName name={item.name} />, characterLink(item.buyer), item.value,
+      day(item.awardedAt), <ItemName name={item.name} />, characterLink(item.buyer),
+      item.removedAt ? <s className="text-neutral-500">{item.value}</s> : item.value,
       item.raidId ? raidLink(item.raidId, "View raid") : "—",
       ...(onRemove ? [(
         <button type="button" onClick={() => onRemove(item)} className="text-red-300 hover:underline">Remove</button>
       )] : []),
+      ...(onRestore ? [item.removedAt ? (
+        <span className="text-neutral-400">
+          Removed {day(item.removedAt)} by {item.removedBy}{" "}
+          <button type="button" onClick={() => onRestore(item)} className="text-sky-400 hover:underline">
+            Undo removal
+          </button>
+        </span>
+      ) : null] : []),
     ])}
   />
 );
@@ -298,8 +312,15 @@ export function EventList() {
   );
 }
 
-export function CharacterHistory({ name }: { name: string }) {
+export function CharacterHistory({ name, isAdmin, onChange }: {
+  name: string; isAdmin?: boolean; onChange: () => void;
+}) {
   const [page, setPage] = useState(1);
+  const [version, setVersion] = useState(0);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+  const removed = useApi<{ items: Item[] }>(
+    isAdmin ? `/auth/admin/removed-items?character=${encodeURIComponent(name)}&v=${version}` : "",
+  );
   const { data, error } = useApi<{
     totals: { earned: string; spent: string; adjusted: string };
     attendance: { label: string; value: string }[];
@@ -308,8 +329,22 @@ export function CharacterHistory({ name }: { name: string }) {
     pageSize: number;
     items: Item[];
     adjustments: Adjustment[];
-  }>(`/api/history/characters/${encodeURIComponent(name)}?page=${page}`);
+  }>(`/api/history/characters/${encodeURIComponent(name)}?page=${page}&v=${version}`);
   if (!data) return <Status error={error} />;
+
+  const restore = async (item: Item) => {
+    if (!window.confirm(`Give ${item.name} back to ${item.buyer} and charge ${item.value} DKP again?`)) return;
+    setRestoreError(null);
+    try {
+      await send(`/auth/admin/items/${item.id}/restore`, {});
+      setVersion(version + 1);
+      onChange();
+    } catch (err) {
+      setRestoreError((err as Error).message);
+    }
+  };
+  const items = [...data.items, ...(removed.data?.items ?? [])].sort((a, b) => b.awardedAt - a.awardedAt);
+
   const cards = [
     ["DKP earned", data.totals.earned], ["DKP spent", data.totals.spent], ["Adjustments", data.totals.adjusted],
     ...data.attendance.map((a) => [`Attendance: ${a.label}`, a.value]),
@@ -325,7 +360,10 @@ export function CharacterHistory({ name }: { name: string }) {
         ))}
       </dl>
       <h3 className="text-xl">Items ({data.items.length})</h3>
-      <ItemTable items={data.items} />
+      {(restoreError ?? removed.error) && (
+        <p role="alert" className="text-red-300">{restoreError ?? removed.error}</p>
+      )}
+      <ItemTable items={items} onRestore={isAdmin ? restore : undefined} />
       <h3 className="text-xl">Adjustments ({data.adjustments.length})</h3>
       <AdjustmentTable adjustments={data.adjustments} />
       <h3 className="text-xl">Raids attended</h3>

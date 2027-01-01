@@ -1,5 +1,5 @@
 import { Router, type Response } from "express";
-import { addLoot, DISCOUNTS, lootOptions, removeLoot } from "../services/loot.js";
+import { addLoot, DISCOUNTS, listRemovedLoot, lootOptions, removeLoot, restoreLoot } from "../services/loot.js";
 import profiles, { ProfileError } from "../services/profiles.js";
 import { decideCharacter, deleteRaid, listNewCharacters, postRaid, previewRaid } from "../services/raids.js";
 import { requireAdmin, requireAuth, requireOrigin, type AuthRequest } from "./auth.js";
@@ -100,6 +100,18 @@ router.post("/items/:id/delete", requireOrigin, (req: AuthRequest, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id)) return invalid(res);
   return send(res, () => removeLoot(id, req.userId!));
+});
+
+router.get("/removed-items", (req, res) => {
+  const { character } = req.query;
+  if (!text(character, 64)) return invalid(res);
+  return send(res, async () => ({ items: await listRemovedLoot(character) }));
+});
+
+router.post("/items/:id/restore", requireOrigin, (req: AuthRequest, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id)) return invalid(res);
+  return send(res, () => restoreLoot(id, req.userId!));
 });
 
 export default router;

@@ -73,6 +73,60 @@ export async function addLoot(raidId: number, entry: LootEntry, adminId: string)
   }, { isolationLevel: "Serializable", timeout: 20_000 });
 }
 
+interface Snapshot {
+  id: number;
+  name: string;
+  characterId: number;
+  raidId: number | null;
+  value: string;
+  awardedAt: number;
+  basePrice: string | null;
+  discount: number | null;
+  createdBy: string | null;
+  entryKey: string | null;
+}
+
+/** Removals not yet undone for the pool containing this character. */
+export async function listRemovedLoot(name: string) {
+  const roster = await loadRoster(db);
+  const character = roster.find(name);
+  if (!character) return [];
+  const poolIds = new Set(roster.groups.get(roster.groupOf(character))!.map((c) => c.poolId));
+  const removals = (await db.lootRemoval.findMany({ where: { restoredAt: null } }))
+    .map((row) => ({ ...row, item: JSON.parse(row.snapshot) as Snapshot }))
+    .filter((row) => poolIds.has(roster.byId.get(row.item.characterId)?.poolId ?? -1));
+  const admins = await db.discordUser.findMany({
+    where: { discordId: { in: removals.map((row) => row.removedBy) } },
+    select: { discordId: true, displayName: true },
+  });
+  return removals.map(({ item, removedAt, removedBy }) => ({
+    id: item.id,
+    name: item.name,
+    value: formatUnits(units(item.value)),
+    awardedAt: item.awardedAt,
+    raidId: item.raidId,
+    buyer: roster.byId.get(item.characterId)!.name,
+    removedAt: Math.floor(removedAt.getTime() / 1000),
+    removedBy: admins.find((a) => a.discordId === removedBy)?.displayName ?? removedBy,
+  }));
+}
+
+/** Undoes a removal: the entry comes back as it was and is charged again. */
+export async function restoreLoot(itemId: number, adminId: string): Promise<void> {
+  await db.$transaction(async (tx) => {
+    const removal = await tx.lootRemoval.findFirst({ where: { itemId, restoredAt: null } });
+    if (!removal) throw new ProfileError("That removal has already been undone.");
+    const item = JSON.parse(removal.snapshot) as Snapshot;
+    if (item.raidId && !(await tx.raid.findUnique({ where: { id: item.raidId } }))) {
+      throw new ProfileError("The raid for that item has been deleted.");
+    }
+    await tx.lootItem.create({ data: item });
+    await tx.lootRemoval.updateMany({
+      where: { itemId, restoredAt: null }, data: { restoredBy: adminId, restoredAt: new Date() },
+    });
+  }, { isolationLevel: "Serializable", timeout: 20_000 });
+}
+
 /** Removes a loot entry, which returns its DKP, keeping a copy. */
 export async function removeLoot(itemId: number, adminId: string): Promise<void> {
   await db.$transaction(async (tx) => {

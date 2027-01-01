@@ -258,6 +258,15 @@ STR: +7<span class="herosta">+3</span>  DEX: +5<br><a href="/x">Stun &amp; Snap<
     assert.equal(await db.lootRemoval.count({ where: { itemId: added.itemId } }), 1);
     await assert.rejects(loot.removeLoot(added.itemId, "admin"), /already been removed/);
 
+    // Undoing a removal charges the pool again, once.
+    const [removed] = await loot.listRemovedLoot("Aaa");
+    assert.deepEqual([removed.id, removed.buyer, removed.value], [added.itemId, "Bbb", "22.40"]);
+    await loot.restoreLoot(added.itemId, "admin");
+    assert.equal((await dkp()).Aaa, (Number(spent) - 22.4).toFixed(2));
+    assert.deepEqual(await loot.listRemovedLoot("Aaa"), []);
+    await assert.rejects(loot.restoreLoot(added.itemId, "admin"), /already been undone/);
+    await loot.removeLoot(added.itemId, "admin");
+
     await assert.rejects(reload(), /constraint/i);
   });
 });
