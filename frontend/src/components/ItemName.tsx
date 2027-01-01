@@ -90,7 +90,7 @@ export function ItemName({ name }: { name: string }) {
           aria-label={`${name} stats`}
           aria-live="polite"
           style={style}
-          className="fixed z-50 block overflow-y-auto rounded border border-neutral-400 bg-neutral-800 p-2 text-left text-xs text-neutral-100 shadow-xl"
+          className="fixed z-50 block overflow-y-auto whitespace-normal rounded border border-neutral-400 bg-neutral-800 p-2 text-left text-xs font-normal text-neutral-100 shadow-xl"
         >
           <span className="block text-lg">{typeof detail === "object" && detail ? detail.name : name}</span>
           {detail === "loading" && <span className="block">Loading...</span>}

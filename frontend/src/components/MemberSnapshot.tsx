@@ -8,6 +8,7 @@ import {
   type SnapshotSortField,
 } from "../memberSnapshot";
 import { CharacterHistory } from "./History";
+import { ItemName } from "./ItemName";
 
 export const characterHref = (name: string) => `#character/${encodeURIComponent(name)}`;
 
@@ -83,10 +84,10 @@ export function MemberSnapshot({ members, updatedAt, selectedName }: Props) {
               ["Rank", member.rank],
               ["Type", member.type],
               ["Last raid", member.lastRaid],
-              ["Last item", member.lastItem],
+              ["Last item", member.lastItem && <ItemName key="item" name={member.lastItem} />],
               ["Last item date", member.lastItemDate],
             ].map(([label, value]) => (
-              <div key={label} className="rounded bg-neutral-800 p-4">
+              <div key={String(label)} className="rounded bg-neutral-800 p-4">
                 <dt className="text-sm text-neutral-400">{label}</dt>
                 <dd className="mt-1 text-xl font-semibold tabular-nums">{value ?? "—"}</dd>
               </div>
@@ -185,7 +186,7 @@ export function MemberSnapshot({ members, updatedAt, selectedName }: Props) {
                 <td className="px-3 py-2">{member.rank ?? "—"}</td>
                 <td className={`px-3 py-2 ${classColor(member.className)}`}>{member.className ?? "—"}</td>
                 <td className="px-3 py-2 tabular-nums">{member.lastRaid ?? "—"}</td>
-                <td className="px-3 py-2">{member.lastItem ?? "—"}</td>
+                <td className="px-3 py-2">{member.lastItem ? <ItemName name={member.lastItem} /> : "—"}</td>
                 <td className="px-3 py-2 tabular-nums">{member.lastItemDate ?? "—"}</td>
                 <td className="px-3 py-2">{member.type ?? "—"}</td>
               </tr>
